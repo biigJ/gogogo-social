@@ -5980,7 +5980,7 @@
       { label: (p.stories ? "✓ " : "") + "Stories", value: "stories" },
       { label: (p.layout === "chrono" ? "✓ " : "") + "Events als Chronologie", value: "chrono" },
       { label: (p.layout === "dash" ? "✓ " : "") + "Events als Dashboard", value: "dash" }
-    ], { sub: "Gilt auf diesem Gerät." }).then(function (v) {
+    ], { sub: "Gilt auf diesem Gerät.", cancel: "OK" }).then(function (v) {
       if (!v) return;
       if (v === "stories") p.stories = !p.stories;
       else p.layout = v;
