@@ -105,7 +105,12 @@
     var wheel = el.querySelector("[data-gtm-wheel]");
     requestAnimationFrame(function () { wheel.scrollTop = idx * 52; });
     el.onclick = function (e) {
-      if (e.target.closest("[data-gtm-cancel]")) { closeUi(); return; }
+      if (e.target.closest("[data-gtm-cancel]")) {
+        closeUi();
+        /* Start war schon markiert (heute-v3 markStarted): zurücknehmen, sonst kommt nach 90 Min „automatisch beendet“ */
+        try { document.dispatchEvent(new CustomEvent("go:start-cancel", { detail: { id: String(opts.id || "") } })); } catch (eC) {}
+        return;
+      }
       if (e.target.closest("[data-gtm-go]")) {
         var i = Math.max(0, Math.min(MINUTES.length - 1, Math.round(wheel.scrollTop / 52)));
         var ms = MINUTES[i] * 60000;
