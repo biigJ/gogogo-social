@@ -2173,6 +2173,31 @@
       '<button type="button" class="ga-link" data-ga-an="sadd">+ Sortierung hinzufügen</button>' +
       (list.length ? ' · <button type="button" class="ga-link" data-ga-an="sclear">Sortierung löschen</button>' : "") + "</div>";
   }
+  /* Test-Kennzahlen je Gruppe (go-test-kennzahlen.sql): diese Woche, Vorwoche in Klammern */
+  function kpiBlock() {
+    if (st.kpi === undefined) {
+      st.kpi = "loading";
+      host.rest("rpc/go_admin_test_kpis", { method: "POST", body: { p_weeks: 2 } })
+        .then(function (r) { st.kpi = r || []; if (st.tab === "analyse") paint(); })
+        .catch(function () { st.kpi = "error"; if (st.tab === "analyse") paint(); });
+    }
+    if (st.kpi === "loading") return "";
+    if (st.kpi === "error") return '<p class="cp-hint">Test-Kennzahlen fehlen (go-test-kennzahlen.sql ausgeführt?).</p>';
+    var by = {}, order = [];
+    st.kpi.forEach(function (r) { if (!by[r.gruppe]) { by[r.gruppe] = []; order.push(r.gruppe); } by[r.gruppe].push(r); });
+    function cell(a, b, k) {
+      var v = a ? Number(a[k]) || 0 : 0, p = b ? Number(b[k]) || 0 : 0;
+      return '<td class="num' + (v ? "" : " is-zero") + '">' + v + ' <span style="opacity:.5">(' + p + ")</span></td>";
+    }
+    var rows = order.map(function (g) {
+      var a = by[g][0], b = by[g][1];
+      return '<tr><td class="name">' + esc(g) + '</td><td class="num">' + (a ? a.mitglieder : 0) + "</td>" +
+        cell(a, b, "aktiv") + cell(a, b, "starts") + cell(a, b, "minuten") + cell(a, b, "zusagen") + cell(a, b, "erledigt") + "</tr>";
+    }).join("");
+    return '<p class="ga-h3">Test · diese Woche (Vorwoche)</p><div class="ga-tblwrap"><table class="ga-tbl"><thead><tr>' +
+      "<th>Gruppe</th><th>Mitglieder</th><th>Aktiv</th><th>App-Starts</th><th>Minuten</th><th>Zusagen</th><th>Erledigt</th>" +
+      "</tr></thead><tbody>" + rows + "</tbody></table></div>";
+  }
   function paintAnalyse() {
     var an = anState();
     if (an.rows === "error") return '<p class="cp-hint">Analyse nicht geladen. Sind go-usage.sql und go-usage-admin.sql in Supabase ausgeführt?</p>';
@@ -2210,7 +2235,7 @@
         return '<td class="' + (c[0] === "name" ? "name" : "") + '">' + esc(v) + "</td>";
       }).join("") + "</tr>";
     }).join("");
-    return tools + chips + sum +
+    return kpiBlock() + tools + chips + sum +
       '<div class="ga-tblwrap"><table class="ga-tbl"><thead>' + head + "</thead><tbody>" +
       (body || '<tr><td colspan="' + AN_COLS.length + '" class="ga-anempty">Keine Nutzer für diesen Filter.</td></tr>') + "</tbody></table></div>";
   }
