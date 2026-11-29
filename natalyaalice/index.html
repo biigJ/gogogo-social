@@ -6941,6 +6941,11 @@
     body.is-session .profile-label[data-hide-label="1"] { display: none !important; }
     body.is-session .profile-sheet:not(.is-editing) .profile-extra-edit { display: none !important; }
     body.is-session #profile-trainer-block { display: none !important; }
+    /* Profil eines Coaches: Bewertung (Sterne, Schnitt, Anzahl), Tipp → alle Bewertungen */
+    .profile-rating { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; padding: 0; border: 0; background: none; color: inherit; font: 500 14px/1.3 Inter, system-ui, sans-serif; text-align: left; cursor: pointer; }
+    .profile-rating .gcr-stars svg { width: 18px; height: 18px; }
+    .profile-rating__more { margin-left: 4px; text-decoration: underline; text-underline-offset: 3px; opacity: .75; }
+    .go-coach-rating { margin: 4px 0 12px; }
     body.is-session .profile-coach-goal {
       display: flex;
       align-items: baseline;
@@ -8522,6 +8527,10 @@
       <p class="profile-label">Coach</p>
       <div class="profile-trainer-list" id="profile-trainer-list"></div>
     </div>
+    <div class="profile-block" id="profile-coach-rating" hidden>
+      <p class="profile-label">Coach</p>
+      <button type="button" class="profile-rating" id="profile-coach-rating-btn"></button>
+    </div>
     <div class="profile-block" id="profile-places-block" hidden></div>
     <div class="profile-block profile-notes" id="profile-notes"></div>
   </section>
@@ -9172,7 +9181,7 @@
   <script src="/natalyaalice/alternatives.js?v=alt-1"></script>
   <script src="/natalyaalice/coach-portal.js?v=cp-13"></script>
   <script src="/natalyaalice/admin-inbox.js?v=ga-60-kpi"></script>
-  <script src="/natalyaalice/coach-reviews.js?v=gcr-6"></script>
+  <script src="/natalyaalice/coach-reviews.js?v=gcr-7"></script>
   <script src="/natalyaalice/coach-browse.js?v=gcb-4"></script>
   <script src="/natalyaalice/go-dialog.js?v=dlg-35"></script>
   <script src="/natalyaalice/go-usage.js?v=gus-5"></script>
@@ -21659,6 +21668,14 @@
             /* Für alle Coaches gleich: Coachees wählen → Coach-Portal (Reihenfolge + Dauer). Voller Kurs-Editor nur unter Profil → Admin */
             /* Ich als Coach: meine Woche so, wie Coachees sie unter „Mein Coach“ sehen; − / + steuert, was sie sehen,
                + am freien Tag: Gruppentraining oder Einzeltraining */
+            /* Ich als Coach: meine Bewertung, Tipp → wer was geschrieben hat */
+            if (isCoachSelf && sessionAccount) {
+              var rateBox = document.createElement("button");
+              rateBox.type = "button";
+              rateBox.className = "profile-rating go-coach-rating";
+              card.appendChild(rateBox);
+              paintCoachRating(rateBox, { id: sessionAccount.id, name: personName(), photo_url: sessionAccount.photo_url || "", about_me: sessionAccount.about_me || "" }, true);
+            }
             if (isCoachSelf && typeof coachGroupReady === "function" && coachGroupReady() && window.GoCoachGroup) {
               var ccBox = document.createElement("div");
               ccBox.className = "go-coach-cal";
@@ -28561,7 +28578,30 @@
         document.getElementById("trainer-modal").hidden = false;
       }
 
+      /* Bewertung eines Coaches: Sterne (Bruchteil gefüllt), Schnitt, Anzahl; Tipp öffnet alle Bewertungen mit Namen */
+      function paintCoachRating(el, coach, withLink) {
+        if (!el || !coach || !coach.id) return;
+        coachReviewsReady();
+        if (!window.GoCoachReviews || !GoCoachReviews.summaries || !GoCoachReviews.summaryHtml) { el.hidden = true; return; }
+        GoCoachReviews.summaries([String(coach.id)]).then(function (m) {
+          var sum = m[String(coach.id)] || { n: 0, avg: 0 };
+          el.innerHTML = GoCoachReviews.summaryHtml(sum) + (sum.n ? "" : '<span>Noch keine Bewertung</span>') +
+            (withLink && sum.n ? '<span class="profile-rating__more">lesen</span>' : "");
+          el.onclick = sum.n ? function () { GoCoachReviews.openAbout(coach); } : null;
+        });
+      }
+      function paintProfileCoachRating(account) {
+        var block = document.getElementById("profile-coach-rating");
+        var btn = document.getElementById("profile-coach-rating-btn");
+        if (!block || !btn) return;
+        var isCoach = !!(account && (account.is_trainer || account.coach_self_at || account.coach_verified_at));
+        block.hidden = !isCoach;
+        if (!isCoach) { btn.innerHTML = ""; return; }
+        paintCoachRating(btn, { id: account.id, name: account.name || "", photo_url: account.photo_url || "", about_me: account.about_me || "" }, true);
+      }
+
       function paintTrainerBlock(account, list) {
+        paintProfileCoachRating(account);
         var block = document.getElementById("profile-trainer-block");
         var box = document.getElementById("profile-trainer-list");
         if (box) box.textContent = "";
@@ -29022,7 +29062,7 @@
         requestAnimationFrame(function () { sheet.classList.add("is-open"); });
         var id = encodeURIComponent(person.id);
         Promise.all([
-          rest("go_accounts?id=eq." + id + "&select=id,name,nickname,photo_url,training_goal,about_me,mantra,workout_places,weekday_meet_prefs,diary_visibility,trainer_id").catch(function () { return []; }),
+          rest("go_accounts?id=eq." + id + "&select=id,name,nickname,photo_url,training_goal,about_me,mantra,workout_places,weekday_meet_prefs,diary_visibility,trainer_id,is_trainer,coach_self_at,coach_verified_at").catch(function () { return []; }),
           rest("go_coach_plans?account_id=eq." + id + "&select=blurb,life_situation,goal,phase_steps,day_training_units,kraft_weekdays,ausdauer_weekdays,zirkel_weekday").catch(function () { return []; }),
           rest("go_community_posts?author_id=eq." + id + "&select=author_id,photo_url&limit=60").catch(function () { return []; }),
           /* Event-Fotos aus der Datenbank (Aktuell → Foto, bis zu fünf je Event). Sichtbar ist, was die Datenbank-Regeln erlauben. */
