@@ -1521,6 +1521,101 @@
         (p.photo_credit ? '<div style="opacity:.6;font-size:12px">' + esc(p.photo_credit) + "</div>" : "") + "</div></div>";
     }).join("");
   }
+  /* ---------- Alternativen-Katalog (go-alternativen.sql, alternatives.js) ---------- */
+  function loadAlts() {
+    if (!global.GoAlternatives) { st.altRows = "error"; return; }
+    st.altRows = "loading";
+    GoAlternatives.init({ rest: host.rest, me: me });
+    GoAlternatives.loadCatalog(true)
+      .then(function (r) { st.altRows = r || []; if (st.tab === "alts") paint(); })
+      .catch(function () { st.altRows = "error"; if (st.tab === "alts") paint(); });
+  }
+  function paintAlts() {
+    var l = st.altRows;
+    if (l === "error") return '<p class="cp-hint">Liste nicht geladen. Ist go-alternativen.sql in Supabase ausgeführt?</p>';
+    if (!l) { loadAlts(); return '<p class="cp-hint">Lade…</p>'; }
+    if (l === "loading") return '<p class="cp-hint">Lade…</p>';
+    var GA = global.GoAlternatives;
+    var top = '<p class="cp-hint">Kleine Varianten statt eines Events. Passung bestimmt, bei welchen Events sie erscheinen; ohne Coach-Auswahl sieht jeder Nutzer sein Level ±1. Titel antippen: bearbeiten.</p>' +
+      '<p><button type="button" class="ga-link" data-galt="new"><b>+ Neue Alternative</b></button></p>';
+    if (!l.length) return top + '<p class="cp-hint">Noch keine Alternativen.</p>';
+    return top + GA.FITS.map(function (f) {
+      var rows = l.filter(function (a) { return (a.fits || [])[0] === f.key; });
+      if (!rows.length) return "";
+      return "<h3 style=\"margin:18px 0 6px;font-size:15px\">" + esc(f.label) + "</h3>" + rows.map(function (a) {
+        return '<div class="ga-item is-top"><div class="ga-copy ga-rows" style="' + (a.is_active === false ? "opacity:.45" : "") + '">' +
+          '<div class="ga-r1"><button type="button" class="ga-link" data-galt="edit" data-aid="' + esc(a.id) + '"><b>' + esc(a.title) + "</b></button></div>" +
+          (a.description ? "<div>" + esc(a.description) + "</div>" : "") +
+          '<div style="opacity:.7;font-size:12px">' + esc(GA.metaText(a)) + ((a.goals || []).length ? " · Ziele: " + esc(a.goals.join(", ")) : "") + "</div>" +
+          '<div><button type="button" class="ga-link" data-galt="toggle" data-aid="' + esc(a.id) + '">' + (a.is_active === false ? "Aktivieren" : "Deaktivieren") + "</button> · " +
+          '<button type="button" class="ga-link" data-galt="del" data-aid="' + esc(a.id) + '">Löschen</button></div>' +
+          "</div></div>";
+      }).join("");
+    }).join("");
+  }
+  /* Bearbeiten in Schritten: Titel + Beschreibung → Level → Art → Passung → Ziele */
+  function editAlt(a) {
+    var GA = global.GoAlternatives;
+    if (!global.GoDialog || !GA) return;
+    a = a || {};
+    var d = { title: a.title || "", description: a.description || "", level: a.level || 1, category: a.category || "kraft", fits: (a.fits || []).slice(), goals: (a.goals || []).slice() };
+    GoDialog.form(a.id ? "Alternative bearbeiten" : "Neue Alternative", {
+      value: d.title, maxLength: 90, placeholder: "Was man macht, z. B. 50 Liegestütz + 50 Kniebeugen",
+      area: { value: d.description, maxLength: 240, placeholder: "Hinweis (optional)" }, ok: "Weiter"
+    }).then(function (r) {
+      if (!r || !r.text) return null;
+      d.title = r.text; d.description = r.text2;
+      return GoDialog.choose("Level", [1, 2, 3].map(function (n) { return { label: "Level " + n + (n === d.level ? " ✓" : ""), value: String(n) }; }));
+    }).then(function (lv) {
+      if (!lv) return null;
+      d.level = Number(lv);
+      return GoDialog.choose("Eintragen als", GA.CATS.map(function (c) { return { label: c.label + (c.key === d.category ? " ✓" : ""), value: c.key }; }));
+    }).then(function (cat) {
+      if (!cat) return null;
+      d.category = cat;
+      return GoDialog.pick("Ersetzt diese Events (erstes = Hauptgruppe)", GA.FITS.map(function (f) {
+        return { label: f.label, value: f.key, checked: d.fits.indexOf(f.key) >= 0 };
+      }), { ok: "Weiter" });
+    }).then(function (fits) {
+      if (!fits) return null;
+      if (!fits.length) { GoDialog.alert("Mindestens eine Passung wählen."); return null; }
+      /* Hauptgruppe bleibt vorn, wenn sie weiter gewählt ist */
+      var main = d.fits[0] && fits.indexOf(d.fits[0]) >= 0 ? d.fits[0] : fits[0];
+      d.fits = [main].concat(fits.filter(function (k) { return k !== main; }));
+      return GoDialog.pick("Passt besonders zu (optional)", GA.GOALS.map(function (g) {
+        return { label: g, value: g, checked: d.goals.indexOf(g) >= 0 };
+      }), { ok: "Speichern" });
+    }).then(function (goals) {
+      if (!goals) return;
+      d.goals = goals;
+      var body = { title: d.title, description: d.description || null, level: d.level, category: d.category, fits: d.fits, goals: d.goals, updated_at: new Date().toISOString() };
+      var req = a.id
+        ? host.rest("go_alternatives?id=eq." + encodeURIComponent(a.id), { method: "PATCH", prefer: "return=minimal", body: body })
+        : host.rest("go_alternatives", { method: "POST", prefer: "return=minimal", body: body });
+      return req.then(function () { GA.invalidate(); loadAlts(); })
+        .catch(function () { GoDialog.alert("Speichern ging nicht. Nur Admins dürfen den Katalog ändern (go-alternativen.sql)."); });
+    });
+  }
+  function onAlt(t) {
+    var act = t.getAttribute("data-galt"), id = t.getAttribute("data-aid");
+    var a = (Array.isArray(st.altRows) ? st.altRows : []).filter(function (x) { return String(x.id) === String(id); })[0];
+    if (act === "new") return editAlt(null);
+    if (!a) return;
+    if (act === "edit") return editAlt(a);
+    var done = function () { global.GoAlternatives.invalidate(); loadAlts(); };
+    if (act === "toggle") {
+      return host.rest("go_alternatives?id=eq." + encodeURIComponent(a.id), { method: "PATCH", prefer: "return=minimal", body: { is_active: a.is_active === false } })
+        .then(done).catch(function () { GoDialog.alert("Ging nicht."); });
+    }
+    if (act === "del") {
+      return GoDialog.confirm("„" + a.title + "“ löschen? Zuordnungen bei Coachees fallen weg. Deaktivieren behält sie.", { ok: "Löschen" }).then(function (ok) {
+        if (!ok) return;
+        return host.rest("go_alternatives?id=eq." + encodeURIComponent(a.id), { method: "DELETE", prefer: "return=minimal" })
+          .then(done).catch(function () { GoDialog.alert("Ging nicht."); });
+      });
+    }
+  }
+
   function onPlace(t) {
     var act = t.getAttribute("data-gpl"), id = t.getAttribute("data-pid"), rid = t.getAttribute("data-rid");
     if (act === "person") { st.tab = "coaches"; paint(); openInfo(id); return; }
@@ -2229,6 +2324,7 @@
     { id: "ex", label: "Social Media Links" },
     { id: "circles", label: "Circles" },
     { id: "places", label: "Orte" },
+    { id: "alts", label: "Alternativen" },
     { id: "groups", label: "Gruppen" },
     { id: "tickets", label: "Tickets" }
   ];
@@ -2256,7 +2352,7 @@
       return;
     }
     var fa = document.activeElement, fq = fa && fa.getAttribute ? fa.getAttribute("data-ga-q") : null, fpos = fq ? fa.selectionStart : 0;
-    st.body.innerHTML = st.tab === "news" ? paintNews() : st.tab === "wa" ? paintWa() : st.tab === "ex" ? paintEx() : st.tab === "circles" ? paintOrgs("circle") : st.tab === "places" ? paintPlaces() : st.tab === "groups" ? paintOrgs("group") : st.tab === "tickets" ? paintTickets() : st.tab === "analyse" ? paintAnalyse() : paintCoaches();
+    st.body.innerHTML = st.tab === "news" ? paintNews() : st.tab === "wa" ? paintWa() : st.tab === "ex" ? paintEx() : st.tab === "circles" ? paintOrgs("circle") : st.tab === "places" ? paintPlaces() : st.tab === "alts" ? paintAlts() : st.tab === "groups" ? paintOrgs("group") : st.tab === "tickets" ? paintTickets() : st.tab === "analyse" ? paintAnalyse() : paintCoaches();
     if (fq) {
       var back = st.body.querySelector('[data-ga-q="' + fq + '"]');
       if (back) { back.focus(); try { back.setSelectionRange(fpos, fpos); } catch (e) {} }
@@ -2962,7 +3058,7 @@
   }
 
   function onClick(e) {
-    var t = e.target && e.target.closest ? e.target.closest("[data-ga-broadcast],[data-ga-close],[data-ga-burger],[data-ga-tab],[data-ga-coach],[data-ga-wa],[data-ga-sub],[data-ga-block],[data-ga-rdone],[data-ga-media],[data-ga-del],[data-ga-goal],[data-ga-info],[data-ga-req],[data-ga-vc],[data-ga-role],[data-ga-user],[data-gx],[data-gpl],[data-ga-places],[data-ga-plan],[data-ga-rec],[data-ga-uf],[data-ga-nfreset],[data-gt],[data-ga-admin],[data-ga-new],[data-ga-qr],[data-ga-pdfall],[data-ga-us],[data-ga-ts],[data-ga-trash],[data-ga-mg],[data-ga-log],[data-ga-an]") : null;
+    var t = e.target && e.target.closest ? e.target.closest("[data-ga-broadcast],[data-ga-close],[data-ga-burger],[data-ga-tab],[data-ga-coach],[data-ga-wa],[data-ga-sub],[data-ga-block],[data-ga-rdone],[data-ga-media],[data-ga-del],[data-ga-goal],[data-ga-info],[data-ga-req],[data-ga-vc],[data-ga-role],[data-ga-user],[data-gx],[data-gpl],[data-ga-places],[data-ga-plan],[data-ga-rec],[data-ga-uf],[data-ga-nfreset],[data-gt],[data-ga-admin],[data-ga-new],[data-ga-qr],[data-ga-pdfall],[data-ga-us],[data-ga-ts],[data-ga-trash],[data-ga-mg],[data-ga-log],[data-ga-an],[data-galt]") : null;
     if (st && st.menu && !st.menu.hidden && (!t || !t.hasAttribute("data-ga-burger"))) st.menu.hidden = true;
     if (!t) return;
     if (t.hasAttribute("data-ga-burger")) { st.menu.hidden = !st.menu.hidden; return; }
@@ -2991,6 +3087,7 @@
     if (t.hasAttribute("data-ga-trash")) { onTrash(t); return; }
     if (t.hasAttribute("data-ga-nfreset")) { st.nf[t.getAttribute("data-ga-nfreset")] = {}; paint(); return; }
     if (t.hasAttribute("data-gpl")) { onPlace(t); return; }
+    if (t.hasAttribute("data-galt")) { onAlt(t); return; }
     if (t.hasAttribute("data-gx")) {
       var gx = t.getAttribute("data-gx"), gk = t.getAttribute("data-gk"), gid = t.getAttribute("data-gid");
       if (gx === "coach") orgCoach(gk, gid);

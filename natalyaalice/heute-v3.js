@@ -1428,10 +1428,16 @@
       var next = list.filter(function (e) {
         return e.status !== "erledigt" && (!hasTime(e) || new Date(e.starts_at).getTime() > now - 30 * 60000);
       })[0];
+      /* verspätet: offenes Event mit Uhrzeit, Start vorbei, nicht gestartet (keine Schritte) */
+      var late = list.filter(function (e) {
+        return e.status !== "erledigt" && hasTime(e) && !isStepsEvent(e) && !isStarted(e) && new Date(e.starts_at).getTime() <= now;
+      })[0];
+      function cleanTitle(e) { return String(e.title || "Training").replace(/^[^A-Za-zÄÖÜäöü0-9]+\s*/, ""); }
       localStorage.setItem("go_today_hint", JSON.stringify({
         d: todayIso(),
         done: list.some(function (e) { return e.status === "erledigt"; }),
-        next: next ? { title: String(next.title || "Training").replace(/^[^A-Za-zÄÖÜäöü0-9]+\s*/, ""), time: timeLabel(next.starts_at), steps: isStepsEvent(next) } : null
+        next: next ? { title: cleanTitle(next), time: timeLabel(next.starts_at), ts: next.starts_at, steps: isStepsEvent(next) } : null,
+        late: late ? { title: cleanTitle(late), time: timeLabel(late.starts_at) } : null
       }));
     } catch (e) {}
   }
@@ -5014,6 +5020,8 @@
     /* item_type 'alternative' (go-alternative.sql): Kreis zeigt dann nur Start; ohne SQL ohne Kennzeichen */
     var post = function (b) { return rest("events", { method: "POST", prefer: "return=representation", body: b }); };
     var bodyT = payload.item_type ? Object.assign({ item_type: payload.item_type }, body) : body;
+    /* events.alternative_id (go-alternativen.sql): fehlt die Spalte, greift unten der Rückweg ohne Kennzeichen */
+    if (payload.alternative_id) bodyT = Object.assign({ alternative_id: payload.alternative_id }, bodyT);
     return post(bodyT).catch(function (e1) {
       if (!payload.item_type && !/circle|bubble/.test(body.visibility)) throw e1;
       var b2 = Object.assign({}, body);
@@ -5735,8 +5743,34 @@
     ask.then(function (v) {
       if (!v) return;
       var replace = v === "instead" ? String(ev.id) : null;
-      setTimeout(function () { pickAltUnit(replace); }, 0);
+      setTimeout(function () { pickAltForEvent(ev, replace); }, 0);
     });
+  }
+
+  /* Alternative passend zum Event (go-alternativen.sql, alternatives.js): keine Frage nach Kraft/Ausdauer/Sonstiges.
+     Coach-Auswahl hat Vorrang, sonst Katalog nach Event, Level des Wochenplans und Ziel.
+     Ohne SQL oder ohne Treffer: alter Weg über die Einheiten des Wochenplans. */
+  function pickAltForEvent(ev, replace) {
+    if (!global.GoAlternatives) return pickAltUnit(replace);
+    GoAlternatives.init({ rest: rest, me: me });
+    GoAlternatives.suggest(ev).then(function (res) {
+      if (!res.items.length) return pickAltUnit(replace);
+      var name = String(ev.title || "Training").replace(/^[^A-Za-zÄÖÜäöü0-9]+\s*/, "");
+      var items = res.items.map(function (a) { return { label: GoAlternatives.label(a), value: String(a.id) }; });
+      /* ohne Coach-Auswahl: Einheiten aus dem eigenen Wochenplan bleiben erreichbar */
+      if (!res.coached) items.push({ label: "Aus meinem Wochenplan …", value: "__plan" });
+      return GoDialog.choose(replace ? "Statt " + name : "Zusätzlich zu " + name, items, {
+        sub: res.coached ? "Von Deinem Coach ausgewählt" : "Passend zu Level " + res.level
+      }).then(function (id) {
+        if (!id) return;
+        if (id === "__plan") return setTimeout(function () { pickAltUnit(replace); }, 0);
+        var alt = res.items.filter(function (a) { return String(a.id) === id; })[0];
+        if (!alt) return;
+        var kind = alt.category || "alternative";
+        var payload = { category: kind, course_id: null, title: alt.title, visibility: "team", alternative_id: alt.id };
+        return planAlternative(kind, { id: null, title: alt.title, quick: true }, payload, replace);
+      });
+    }).catch(function () { pickAltUnit(replace); });
   }
 
   /* Alternative aus der Liste der Einzeleinheiten: erst Art, dann Einheit, dann loggen.
@@ -6004,7 +6038,8 @@
           .then(function () { if (host.toast) host.toast(unit.title + " um " + r.time + " eingetragen"); })
           .catch(function () { if (host.toast) host.toast("Eintragen ging nicht"); });
       }
-      if (kind === "kraft" || kind === "ausdauer") {
+      /* Katalog-Alternative (quick): kein Workout-Editor, gleich als erledigt eintragen */
+      if ((kind === "kraft" || kind === "ausdauer") && !unit.quick) {
         return createUnplannedEvent(p).then(function (nev) {
           return markReplaced(replace, nev).then(function () { return refresh(); }).then(function () {
             if (kind === "kraft" && host.openEventWorkout) { host.openEventWorkout(nev); return; }
@@ -7368,6 +7403,14 @@
     /* Status wie die Pille auf der Karte (für die Story-Ansicht) */
     statusFor: function (ev) { return ev ? statusOf({ done: ev.status === "erledigt", ts: ev.starts_at, started: isStarted(ev) }) : ""; },
     focusEvent: focusEvent,
+    /* Story → „Kommentieren“: Karte zeigen und Kommentarfenster des Events öffnen */
+    commentEvent: function (id) {
+      var sel = '.acc-card[data-event-id="' + String(id).replace(/"/g, "") + '"]';
+      var card = document.querySelector(sel);
+      var b = card && card.querySelector("[data-open-comments]");
+      openComments(b ? b.getAttribute("data-open-comments") : String(id));
+      return true;
+    },
     todayCardFor: todayCardFor,
     todayEventsFor: todayEventsFor,
     storyEventsFor: storyEventsFor,
