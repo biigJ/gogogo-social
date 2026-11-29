@@ -2025,7 +2025,14 @@
     return "ask";
   }
   /* Felder im Erledigt-Dialog je Art; Werte stehen danach als erste Zeile der Notiz („8.500 Schritte“, „5,2 km · 32 min“) */
-  function trackOpts(ev, title) {
+  function trackOpts(ev, title, prefill) {
+    var o = trackOptsBase(ev, title);
+    if (prefill && o.metrics) o.metrics = o.metrics.map(function (f) {
+      return prefill[f.key] != null ? Object.assign({}, f, { value: String(prefill[f.key]) }) : f;
+    });
+    return o;
+  }
+  function trackOptsBase(ev, title) {
     var m = trackMode(ev);
     if (m === "steps") return { title: "Wie viele Schritte hast Du heute gemacht?", placeholder: "Notiz (optional)",
       metrics: [{ key: "steps", label: "Schritte", ph: "z. B. 8500", unit: "Schritte", required: true }] };
@@ -2035,7 +2042,8 @@
       metrics: [{ key: "min", label: "Dauer", ph: "Minuten", unit: "min" }] };
     return { title: title || "Schreib, wie es war", placeholder: "Wie war es?" };
   }
-  function logEvent(ev, title) { openDoneModal(ev.id, trackOpts(ev, title)); }
+  /* prefill: { min } aus Stoppuhr/Timer → Feld „Dauer“ ist schon ausgefüllt */
+  function logEvent(ev, title, prefill) { openDoneModal(ev.id, trackOpts(ev, title, prefill)); }
 
   var SPONTAN_BTN =
     '<button type="button" class="acc-tool acc-tool--spontan" data-spontan="1" aria-label="Spontan trainieren">' +
@@ -4265,9 +4273,15 @@
     box.hidden = !state.doneMetrics;
     box.innerHTML = (list || []).map(function (f) {
       return '<label class="acc-done-metric"><span>' + esc(f.label) + '</span><input type="text" inputmode="decimal" autocomplete="off" data-metric="' + esc(f.key) +
-        '" placeholder="' + esc(f.ph || "") + '" /></label>';
+        '" placeholder="' + esc(f.ph || "") + '" value="' + esc(f.value || "") + '" /></label>';
     }).join("");
-    if (state.doneMetrics) setTimeout(function () { var i = box.querySelector("input"); if (i) try { i.focus(); } catch (e) {} }, 80);
+    /* erstes leeres Feld (Stoppuhr: Minuten stehen schon, also Strecke) */
+    if (state.doneMetrics) setTimeout(function () {
+      var all = box.querySelectorAll("input"), i = null;
+      for (var k = 0; k < all.length; k++) if (!all[k].value) { i = all[k]; break; }
+      i = i || all[0];
+      if (i) try { i.focus(); } catch (e) {}
+    }, 80);
   }
   /* Werte aus den Feldern → „8.500 Schritte“ / „5,2 km · 32 min“; null = Pflichtfeld leer */
   function readDoneMetrics() {
@@ -5673,6 +5687,8 @@
       var dirty = false;
       Object.keys(m).forEach(function (id) {
         if (Date.now() - Number(m[id] || 0) < OVERDUE_MS) return;
+        /* Uhr läuft noch (lange Läufe mit Stoppuhr/Timer): nicht automatisch beenden */
+        if (global.GoTimer && GoTimer.runningId && GoTimer.runningId() === String(id)) return;
         delete m[id];
         dirty = true;
         if (list.indexOf(id) < 0) { list.push(id); changed = true; }
@@ -7222,9 +7238,10 @@
     if (global.GoTimer) {
       /* Eieruhr fertig → Erledigt-Dialog des Events; laufende Uhr nach App-Start wieder zeigen */
       GoTimer.init({
-        onFinish: function (eventId) {
+        onFinish: function (eventId, title, minutes) {
           if (!eventId) return;
-          var go = function () { var evT = evById(eventId); if (evT) logEvent(evT, "Geschafft: wie weit, wie lange?"); else openDoneModal(eventId, { title: "Geschafft", placeholder: "Wie war es?" }); };
+          var pre = minutes ? { min: minutes } : null;
+          var go = function () { var evT = evById(eventId); if (evT) logEvent(evT, pre ? "Geschafft: wie weit?" : "Geschafft: wie weit, wie lange?", pre); else openDoneModal(eventId, { title: "Geschafft", placeholder: "Wie war es?" }); };
           if ((state.events || []).some(function (e) { return String(e.id) === String(eventId); })) go();
           else refresh().then(go, go);
         }

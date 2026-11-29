@@ -14,6 +14,11 @@
 
   var NEWS = [
     {
+      key: "news:2026-11-29-stoppuhr",
+      at: "2026-11-29T20:00:00Z",
+      text: "Ausdauer: Start bietet jetzt auch eine Stoppuhr. Stopp tragen die Minuten ein, Du gibst nur noch die Strecke an."
+    },
+    {
       key: "news:2026-11-29-future-edit",
       at: "2026-11-29T19:50:00Z",
       text: "Events ab morgen kannst Du in Aktuell schon vorher ändern: Ändern auf der Karte, dann Startzeit, Ort oder einen Tag später."
