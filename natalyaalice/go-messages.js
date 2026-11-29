@@ -14,6 +14,11 @@
 
   var NEWS = [
     {
+      key: "news:2026-11-29-future-edit",
+      at: "2026-11-29T19:50:00Z",
+      text: "Events ab morgen kannst Du in Aktuell schon vorher ändern: Ändern auf der Karte, dann Startzeit, Ort oder einen Tag später."
+    },
+    {
       key: "news:2026-11-29-start-caret",
       at: "2026-11-29T10:30:00Z",
       text: "Der Start-Knopf auf dem Event hat jetzt rechts einen kleinen Pfeil. Tipp auf Start legt sofort los, Tipp auf den Pfeil zeigt Alternative und Schieben."

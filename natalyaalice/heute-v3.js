@@ -2676,6 +2676,9 @@
       if (upcoming && day >= todayIso()) actCta = eventCtaHtml(ev, ptR === "coach" ? (day === todayIso() ? "Start" : "Planen") : "Ändern");
     } else if ((mine || groupMember) && upcoming && !gDone && day === todayIso()) {
       actCta = eventCtaHtml(ev, (trackMode(ev) === "steps" || trackMode(ev) === "ask") && !isMyGroupEvent(ev) ? "Eintragen" : isStarted(gCopy || ev) ? "Weiter" : "Start", mine && ctaHasExtras(ev));
+    } else if (mine && upcoming && day > todayIso() && futureChoices(ev).length) {
+      /* Morgen oder später: schon heute Startzeit, Ort oder Tag ändern */
+      actCta = eventCtaHtml(ev, "Ändern");
     }
     var tools = mine && ptR
       ? eventToolRowHtml({
@@ -5476,7 +5479,16 @@
     if (ev.pt_session_id && ptRole(ev) === "coach") { openPtMenu(ev); return; }
     if (ev.pt_session_id && ptRole(ev) === "client") { openPtClientMenu(ev); return; }
     var today = evDayIso(ev) === todayIso();
-    if (!today) return;
+    if (!today) {
+      var fc = evDayIso(ev) > todayIso() ? futureChoices(ev) : [];
+      if (!fc.length) return;
+      GoDialog.choose(String(ev.title || "Training") + " · " + dayShortDe(evDayIso(ev)), fc).then(function (v) {
+        if (v === "late") return delayStart(ev);
+        if (v === "place") return changePlace(ev);
+        if (v === "move") return moveToTomorrow(ev);
+      });
+      return;
+    }
     if (isMyGroupEvent(ev)) {
       GoDialog.choose(String(ev.title || "Gruppentraining"), [{ label: ev.category === "zirkel" ? "Start: Zirkeltraining" : "Start", value: "start" }]).then(function (v) {
         if (v === "start") startGroupEvent(ev);
@@ -5513,6 +5525,23 @@
       if (v === "alt") return alternativeFor(ev);
       if (v === "move") return moveToTomorrow(ev);
     });
+  }
+
+  /* Eigenes künftiges Event: nur dieser Termin, solange niemand sonst zugesagt hat (wie heute) */
+  function futureChoices(ev) {
+    if (!ev || ev.status !== "geplant" || ev.pt_session_id || isMyGroupEvent(ev)) return [];
+    var mineEv = String(ev.user_id) === me() && /^[0-9a-f-]{36}$/i.test(String(ev.id)) && !ev.circle_id;
+    if (!mineEv) return [];
+    var others = (state.rsvps[String(ev.id)] || []).filter(function (u) { return String(u) !== me(); }).length;
+    if (others) return [];
+    var out = [{ label: hasTime(ev) ? "Startzeit ändern" : "Uhrzeit festlegen", value: "late" }];
+    if (host.pickPlace) out.push({ label: "Ort ändern", value: "place" });
+    if (trackMode(ev) !== "steps") out.push({ label: "Einen Tag später", value: "move" });
+    return out;
+  }
+  function dayShortDe(iso) {
+    var d = new Date(iso + "T12:00:00Z");
+    return d.toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric", timeZone: "Europe/Berlin" });
   }
 
   /* Personal Training: Kreis des Coachs. Jede Aktion meldet sich beim Coachee (Herz + Dialog, go-pt-events.sql) */
@@ -6159,7 +6188,9 @@
       times.push(Math.floor(mm / 60) + ":" + ("0" + (mm % 60)).slice(-2));
     }
     if (!times.length) return GoDialog.alert("Heute geht keine andere Zeit mehr.");
-    return GoDialog.time("Startzeit ändern", { times: times, ok: "Speichern", cancel: "Abbrechen", sub: "Bisher " + old + " Uhr" }).then(function (t) {
+    var timedBefore = hasTime(ev);
+    return GoDialog.time(timedBefore ? "Startzeit ändern" : "Uhrzeit festlegen", { times: times, ok: "Speichern", cancel: "Abbrechen",
+      sub: (timedBefore ? "Bisher " + old + " Uhr" : "Bisher ohne Uhrzeit") + (evDayIso(ev) !== todayIso() ? " · " + dayShortDe(evDayIso(ev)) : "") }).then(function (t) {
       if (!t) return;
       var iso = berlinIsoAt(evDayIso(ev), t);
       if (!iso) return;
@@ -6167,7 +6198,8 @@
       return rest("events?id=eq." + encodeURIComponent(eid), { method: "PATCH", prefer: "return=minimal", body: { starts_at: iso } })
         .then(function () {
           ev.starts_at = iso;
-          return notifyChange(ev, "Startzeit geändert: " + (ev.title || "Training") + " jetzt um " + t + " statt " + old + " Uhr.");
+          var dayTxt = evDayIso(ev) !== todayIso() ? " am " + dayShortDe(evDayIso(ev)) : "";
+          return notifyChange(ev, "Startzeit geändert: " + (ev.title || "Training") + dayTxt + " jetzt um " + t + (timedBefore ? " statt " + old : "") + " Uhr.");
         })
         .then(function (n) {
           try { if (global.WocheReels && WocheReels.refresh) WocheReels.refresh(); } catch (e2) {}
@@ -6232,7 +6264,8 @@
       try { if (global.GoTama) GoTama.invalidate(); } catch (e1) {}
       try { if (global.WocheReels && WocheReels.refresh) WocheReels.refresh(); } catch (e2) {}
       Promise.resolve().then(refresh).catch(function () {});
-      return GoDialog.alert("Verschoben auf morgen.");
+      var wasToday = evDayIso(ev) === todayIso();
+      return GoDialog.alert(wasToday ? "Verschoben auf morgen." : "Verschoben auf " + dayShortDe(d.toLocaleDateString("en-CA", { timeZone: "Europe/Berlin" })) + ".");
     }, function () {
       if (host.toast) host.toast("Verschieben ging nicht.");
     });
