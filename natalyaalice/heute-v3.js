@@ -4687,7 +4687,7 @@
           });
         return;
       }
-      if (iAmGoing(eventId)) toggleRsvp(eventId);
+      if (iAmGoing(eventId)) toggleRsvp(eventId, true);
       return;
     }
     /* Sicherung: Termine aus dem Wochenplan (Serie) werden nie gelöscht */
@@ -4706,7 +4706,13 @@
       });
   }
 
-  function toggleRsvp(eventId) {
+  /* Absagen über den Zusage-Button: erst bestätigen (intern nach eigener Abfrage: skipAsk) */
+  function toggleRsvp(eventId, skipAsk) {
+    if (!skipAsk && iAmGoing(eventId) && global.GoDialog) {
+      var evA = evById(eventId);
+      return GoDialog.confirm((evA && evA.title ? evA.title : "Training") + " absagen?", { ok: "Absagen", cancel: "Abbrechen" })
+        .then(function (yes) { if (yes) toggleRsvp(eventId, true); });
+    }
     var uid = me();
     if (!uid) return;
     var going = iAmGoing(eventId);
@@ -6271,9 +6277,20 @@
     });
   }
 
+  /* Verschieben ändert das Event: immer erst bestätigen */
   function moveToTomorrow(ev) {
     var d = new Date(ev.starts_at);
     d.setDate(d.getDate() + 1);
+    var toIso = d.toLocaleDateString("en-CA", { timeZone: "Europe/Berlin" });
+    return GoDialog.confirm((ev.title || "Training") + " auf " + dayShortDe(toIso) + " verschieben?", {
+      body: "Bisher " + dayShortDe(evDayIso(ev)) + (hasTime(ev) ? ", " + timeLabel(ev.starts_at) + " Uhr" : "") + ".",
+      ok: "Verschieben", cancel: "Abbrechen"
+    }).then(function (yes) {
+      if (!yes) return;
+      return moveToTomorrowNow(ev, d);
+    });
+  }
+  function moveToTomorrowNow(ev, d) {
     return rest("events?id=eq." + encodeURIComponent(ev.id), {
       method: "PATCH", prefer: "return=minimal", body: { starts_at: d.toISOString() }
     }).then(function () {

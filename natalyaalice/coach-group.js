@@ -488,7 +488,8 @@
     if (vb) {
       var on = vb.getAttribute("data-on") === "1";
       var idV = vb.getAttribute("data-gcg-vis");
-      (on ? GoDialog.confirm("Für Coachees ausblenden?", { body: "Das Event wird privat: auch Freunde sehen es dann nicht mehr.", ok: "Ausblenden", cancel: "Abbrechen" }) : Promise.resolve(true))
+      (on ? GoDialog.confirm("Für Coachees ausblenden?", { body: "Das Event wird privat: auch Freunde sehen es dann nicht mehr.", ok: "Ausblenden", cancel: "Abbrechen" })
+        : GoDialog.confirm("Für Coachees freigeben?", { body: "Coachees und Freunde sehen das Event dann.", ok: "Freigeben", cancel: "Abbrechen" }))
         .then(function (ok) {
           if (!ok) return;
           vb.disabled = true;
