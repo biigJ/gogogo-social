@@ -465,6 +465,8 @@
     stampText: stampText,
     openCoachList: openCoachList,
     openAbout: openAbout,
-    summaries: summaries
+    summaries: summaries,
+    /* Sterne mit Bruchteil-Füllung (4,6 → fünfter Stern zu 6/10) + „4,6 · 3 Bewertungen“ */
+    summaryHtml: summaryLine
   };
 })(window);
