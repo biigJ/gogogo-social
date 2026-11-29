@@ -33,6 +33,7 @@ Du übernimmst ein laufendes Produkt mit frischer, schmerzhafter Scroll-Regressi
 10. **Sprache UI:** Deutsch primär. Copy kurz, Marken-Ton gogogo, keine generischen AI-Floskeln.
 11. **Keine Secrets in Chat pasten.** Keys liegen bereits im Frontend (Publishable/Anon) — keine Service-Role Keys committen.
 12. **Account-App (`/account/`) nicht „mitaufräumen“**, außer der Task sagt es explizit.
+13. **Jede Änderung an Daten braucht eine Bestätigung** (Wunsch Joscha, immer): Verschieben, Absagen, Löschen, Sichtbarkeit, Ersetzen. Ein Tipp auf einen Menüpunkt ist keine Bestätigung. Entweder `GoDialog.confirm` mit klarer Frage („X auf Di., 1.12. verschieben?“) oder ein Auswahldialog mit eigenem Speichern-Button.
 
 ---
 
