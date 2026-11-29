@@ -1,15 +1,24 @@
 /* ausdauer-timer.js — Eieruhr für Ausdauer-Events
  *
- *   GoTimer.init({ onFinish(eventId, title) })   Rückruf, wenn die Zeit um ist und „Speichern“ getippt wird
- *   GoTimer.start({ id, title, minutes })        Dauer wählen (Drehauswahl), dann läuft die Uhr
+ *   GoTimer.init({ onFinish(eventId, title, minutes) })   Rückruf bei „Speichern“ (Timer) oder „Stopp“ (Stoppuhr), minutes = gelaufene Zeit
+ *   GoTimer.start({ id, title, minutes })        Timer (Dauer wählen) oder Stoppuhr (zählt hoch, Stopp fragt nach der Strecke)
+ *   GoTimer.runningId()                          Event-ID der laufenden Uhr oder 
  *   GoTimer.resume()                             nach App-Start: laufende Uhr wieder anzeigen
  *
- * Die Uhr rechnet mit dem Endzeitpunkt (localStorage), läuft also weiter, wenn die App geschlossen ist.
+ * Die Uhr rechnet mit Zeitpunkten (localStorage), läuft also weiter, wenn die App geschlossen ist.
+ * Stoppuhr: { mode: "sw", start, pausedAt, pausedTotal }. Zuletzt gewählte Art steht oben (gogogo_timer_mode).
  */
 (function (global) {
   "use strict";
 
   var KEY = "gogogo_timer";
+  var MODE_KEY = "gogogo_timer_mode";
+  function lastMode() { try { return localStorage.getItem(MODE_KEY) === "sw" ? "sw" : "timer"; } catch (e) { return "timer"; } }
+  function saveMode(m) { try { localStorage.setItem(MODE_KEY, m); } catch (e) {} }
+  function elapsed(t) {
+    if (!t) return 0;
+    return Math.max(0, (t.pausedAt || Date.now()) - t.start - (t.pausedTotal || 0));
+  }
   var hooks = {};
   var root = null;
   var tick = null;
@@ -97,9 +106,11 @@
     var idx = 0;
     MINUTES.forEach(function (m, i) { if (Math.abs(m - want) < Math.abs(MINUTES[idx] - want)) idx = i; });
     var el = shell(
-      "<h2>" + esc(opts.title || "Ausdauer") + "</h2><p>Wie lange? Wischen zum Ändern.</p>" +
+      "<h2>" + esc(opts.title || "Ausdauer") + "</h2><p>Stoppuhr zählt hoch. Timer: Dauer wischen.</p>" +
       '<div class="gtm__wheel" data-gtm-wheel>' + MINUTES.map(function (m) { return '<div class="gtm__opt">' + m + " min</div>"; }).join("") + "</div>" +
-      '<button type="button" class="gtm__btn" data-gtm-go>Start</button>' +
+      (lastMode() === "sw"
+        ? '<button type="button" class="gtm__btn" data-gtm-sw>Stoppuhr starten</button><button type="button" class="gtm__btn gtm__btn--quiet" data-gtm-go>Timer starten</button>'
+        : '<button type="button" class="gtm__btn" data-gtm-go>Timer starten</button><button type="button" class="gtm__btn gtm__btn--quiet" data-gtm-sw>Stoppuhr starten</button>') +
       '<button type="button" class="gtm__btn gtm__btn--quiet" data-gtm-cancel>Abbrechen</button>'
     );
     var wheel = el.querySelector("[data-gtm-wheel]");
@@ -111,7 +122,14 @@
         try { document.dispatchEvent(new CustomEvent("go:start-cancel", { detail: { id: String(opts.id || "") } })); } catch (eC) {}
         return;
       }
+      if (e.target.closest("[data-gtm-sw]")) {
+        saveMode("sw");
+        write({ mode: "sw", id: String(opts.id || ""), title: opts.title || "Ausdauer", start: Date.now(), pausedAt: null, pausedTotal: 0 });
+        resume();
+        return;
+      }
       if (e.target.closest("[data-gtm-go]")) {
+        saveMode("timer");
         var i = Math.max(0, Math.min(MINUTES.length - 1, Math.round(wheel.scrollTop / 52)));
         var ms = MINUTES[i] * 60000;
         write({ id: String(opts.id || ""), title: opts.title || "Ausdauer", total: ms, end: Date.now() + ms, pausedLeft: null });
@@ -120,10 +138,66 @@
     };
   }
 
+  /* Stoppuhr läuft: Pause/Weiter, Stopp → Aktuell fragt nach Strecke, Minuten sind eingetragen */
+  function resumeSw() {
+    var t = read();
+    if (!t) return;
+    var el = shell(
+      "<h2>" + esc(t.title) + "</h2><p>Stoppuhr läuft weiter, auch wenn Du die App schließt.</p>" +
+      '<div class="gtm__ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="gtm__bg" cx="60" cy="60" r="54"/></svg>' +
+      '<div class="gtm__time" data-gtm-time></div></div>' +
+      '<button type="button" class="gtm__btn" data-gtm-stopsw>Stopp</button>' +
+      '<button type="button" class="gtm__btn gtm__btn--quiet" data-gtm-pause></button>' +
+      '<button type="button" class="gtm__btn gtm__btn--quiet" data-gtm-stop>Abbrechen</button>'
+    );
+    var timeEl = el.querySelector("[data-gtm-time]");
+    var pauseBtn = el.querySelector("[data-gtm-pause]");
+    function paint() {
+      var cur = read();
+      if (!cur) return;
+      timeEl.textContent = fmt(Math.floor(elapsed(cur) / 1000) * 1000);
+      pauseBtn.textContent = cur.pausedAt ? "Weiter" : "Pause";
+    }
+    clearInterval(tick);
+    tick = setInterval(paint, 1000);
+    paint();
+    el.onclick = function (e) {
+      var cur = read();
+      if (!cur) return;
+      if (e.target.closest("[data-gtm-pause]")) {
+        if (cur.pausedAt) { cur.pausedTotal = (cur.pausedTotal || 0) + (Date.now() - cur.pausedAt); cur.pausedAt = null; }
+        else cur.pausedAt = Date.now();
+        write(cur);
+        paint();
+        return;
+      }
+      if (e.target.closest("[data-gtm-stopsw]")) {
+        var min = Math.max(1, Math.round(elapsed(cur) / 60000));
+        write(null);
+        closeUi();
+        if (hooks.onFinish) hooks.onFinish(cur.id, cur.title, min);
+        return;
+      }
+      if (e.target.closest("[data-gtm-stop]")) cancelRun(cur);
+    };
+  }
+  function cancelRun(cur) {
+    var ask = global.GoDialog ? GoDialog.confirm("Uhr abbrechen? Nichts wird gespeichert.", { ok: "Abbrechen" }) : Promise.resolve(true);
+    ask.then(function (ok) {
+      if (!ok) return;
+      var cid = cur && cur.id;
+      write(null);
+      closeUi();
+      /* Aktuell: Status „dabei“ zurücknehmen */
+      try { document.dispatchEvent(new CustomEvent("go:start-cancel", { detail: { id: cid } })); } catch (eC) {}
+    });
+  }
+
   /* Schritt 2: Uhr läuft */
   function resume() {
     var t = read();
     if (!t) return;
+    if (t.mode === "sw") { resumeSw(); return; }
     var C = 2 * Math.PI * 54;
     var el = shell(
       "<h2>" + esc(t.title) + "</h2><p>Die Uhr läuft weiter, auch wenn Du die App schließt.</p>" +
@@ -160,17 +234,7 @@
         return;
       }
       if (e.target.closest("[data-gtm-finish]")) { done(cur); return; }
-      if (e.target.closest("[data-gtm-stop]")) {
-        var ask = global.GoDialog ? GoDialog.confirm("Uhr abbrechen? Nichts wird gespeichert.", { ok: "Abbrechen" }) : Promise.resolve(true);
-        ask.then(function (ok) {
-          if (!ok) return;
-          var cid = cur && cur.id;
-          write(null);
-          closeUi();
-          /* Aktuell: Status „dabei“ zurücknehmen */
-          try { document.dispatchEvent(new CustomEvent("go:start-cancel", { detail: { id: cid } })); } catch (eC) {}
-        });
-      }
+      if (e.target.closest("[data-gtm-stop]")) cancelRun(cur);
     };
   }
 
@@ -188,7 +252,7 @@
     el.onclick = function (e) {
       if (e.target.closest("[data-gtm-save]")) {
         closeUi();
-        if (hooks.onFinish) hooks.onFinish(t.id, t.title);
+        if (hooks.onFinish) hooks.onFinish(t.id, t.title, Math.round((t.total || 0) / 60000));
         return;
       }
       if (e.target.closest("[data-gtm-close]")) closeUi();
@@ -198,7 +262,8 @@
   global.GoTimer = {
     init: function (h) { hooks = h || {}; },
     start: start,
-    resume: function () { var t = read(); if (t) { if (left(t) > 0 || t.pausedLeft != null) resume(); else done(t); } },
-    running: function () { var t = read(); return !!t; }
+    resume: function () { var t = read(); if (t) { if (t.mode === "sw" || left(t) > 0 || t.pausedLeft != null) resume(); else done(t); } },
+    running: function () { var t = read(); return !!t; },
+    runningId: function () { var t = read(); return t && t.id ? String(t.id) : ""; }
   };
 })(window);
