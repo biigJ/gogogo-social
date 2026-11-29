@@ -91,12 +91,77 @@
     } catch (e) {}
   }
 
+  /* Sitzungsschlüssel (Datenschutz Stufe 2a, go-sicherheit-stufe2a.sql): geheimer Schlüssel je Gerät,
+     geht als Header x-go-session mit. Admin-Konten bekommen ihn nur mit Admin-PIN. */
+  var TOKEN_KEY = "gogogo_go_session";
+  var GO_URL = "https://agpysewcsakdpmpftndp.supabase.co";
+  var GO_KEY = "sb_publishable_xd3b3JYejCTc4zXaDmT6Qw_jYaLWCTQ";
+
+  function readToken(accountId) {
+    try {
+      var t = JSON.parse(localStorage.getItem(TOKEN_KEY) || "null");
+      if (t && t.token && (!accountId || String(t.account) === String(accountId))) return t.token;
+    } catch (e) {}
+    return null;
+  }
+
+  function issueToken(account, pin) {
+    return fetch(GO_URL + "/rest/v1/rpc/go_session_issue", {
+      method: "POST",
+      headers: { apikey: GO_KEY, Authorization: "Bearer " + GO_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_account: account.id, p_code: account.invite_code || null, p_pin: pin || null })
+    }).then(function (res) {
+      return res.text().then(function (t) {
+        if (!res.ok) {
+          var m = /pin_required|pin_wrong|pin_locked|pin_not_set|login_failed/.exec(t || "");
+          throw new Error(m ? m[0] : "session_failed");
+        }
+        var token = t ? JSON.parse(t) : null;
+        if (token) {
+          try { localStorage.setItem(TOKEN_KEY, JSON.stringify({ account: account.id, token: token })); } catch (e) {}
+        }
+        return token;
+      });
+    });
+  }
+
+  /* Einmal je Gerät. Gibt true zurück, wenn neu ausgestellt (Aufrufer lädt dann ggf. neu). */
+  function ensureToken(account) {
+    if (!account || !account.id || String(account.id).indexOf("local-") === 0) return Promise.resolve(false);
+    if (readToken(account.id)) return Promise.resolve(false);
+    return issueToken(account, null).then(function () { return true; }, function (err) {
+      var code = err && err.message;
+      if (code !== "pin_required" && code !== "pin_wrong") return false;
+      var pin = window.prompt("Admin-PIN für gogogo");
+      if (!pin) return false;
+      return issueToken(account, pin).then(function () { return true; }, function (e2) {
+        var c2 = e2 && e2.message;
+        window.alert(c2 === "pin_locked" ? "Zu viele Versuche. In 15 Minuten nochmal." : "PIN falsch.");
+        return false;
+      });
+    });
+  }
+
+  function clearToken() {
+    var token = readToken();
+    try { localStorage.removeItem(TOKEN_KEY); } catch (e) {}
+    if (token) {
+      fetch(GO_URL + "/rest/v1/rpc/go_session_end", {
+        method: "POST",
+        headers: { apikey: GO_KEY, Authorization: "Bearer " + GO_KEY, "Content-Type": "application/json", "x-go-session": token },
+        body: "{}"
+      }).catch(function () {});
+    }
+  }
+
   global.GoAccountSession = {
     KEY: ACCOUNT_KEY,
     load: loadAccount,
     save: saveAccount,
-    clear: clearAccount,
-    persist: requestPersist
+    clear: function () { clearToken(); clearAccount(); },
+    persist: requestPersist,
+    token: readToken,
+    ensureToken: ensureToken
   };
 
   // Früher registrierten Cache-Service-Worker auf bestehenden Geräten wieder abmelden.

@@ -9154,7 +9154,7 @@
 </nav>
   </div>
   <!-- ffc:end -->
-  <script src="/assets/go-account-session.js?v=nav5-clean-17"></script>
+  <script src="/assets/go-account-session.js?v=nav5-clean-18-session"></script>
   <script src="/assets/go-checklist.js"></script>
   <script src="/account/kraft-catalog.js"></script>
   <script src="/natalyaalice/log.js?v=log-2"></script>
@@ -9194,6 +9194,10 @@
       var sessionMode = location.pathname.replace(/\/index\.html$/, "").replace(/\/+$/, "") === "/workout"
         || /(?:\?|&)as=workout(?:&|$)/.test(location.search);
       var sessionAccount = sessionMode && window.GoAccountSession ? GoAccountSession.load() : null;
+      /* Sitzungsschlüssel (go-sicherheit-stufe2a.sql): einmal je Gerät, Admins mit PIN; danach neu laden */
+      if (sessionAccount && GoAccountSession.ensureToken) {
+        GoAccountSession.ensureToken(sessionAccount).then(function (fresh) { if (fresh) location.reload(); }).catch(function () {});
+      }
       var homeUserId = "";
       try { homeUserId = new URLSearchParams(location.search).get("home") || ""; } catch (eHome) {}
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(homeUserId)) homeUserId = "";
@@ -9370,6 +9374,8 @@
           "Content-Type": "application/json"
         };
         if (sessionAccount && sessionAccount.id) headers["x-go-account-id"] = String(sessionAccount.id);
+        var goTok = window.GoAccountSession && GoAccountSession.token && sessionAccount ? GoAccountSession.token(sessionAccount.id) : null;
+        if (goTok) headers["x-go-session"] = goTok;
         if (opts && opts.prefer) headers.Prefer = opts.prefer;
         return fetch(apiBase + "/rest/v1/" + path, {
           method: (opts && opts.method) || "GET",
@@ -25111,7 +25117,7 @@
             return fetch(apiBase + "/rest/v1/rpc/" + fn, {
               method: "POST",
               keepalive: !!keep,
-              headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "x-go-account-id": String(sessionAccount.id) },
+              headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "x-go-account-id": String(sessionAccount.id), "x-go-session": (window.GoAccountSession && GoAccountSession.token && GoAccountSession.token(sessionAccount.id)) || "" },
               body: JSON.stringify(body || {})
             }).then(function (res) { return res.text().then(function (t) { if (!res.ok) throw new Error(t || res.statusText); return t ? JSON.parse(t) : null; }); });
           },

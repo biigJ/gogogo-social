@@ -236,7 +236,7 @@
     return fetch(st.url + "/functions/v1/go-ig-thumb", {
       method: "POST",
       /* nur eingeloggt: die Function prüft das Konto */
-      headers: { apikey: st.key, Authorization: "Bearer " + st.key, "Content-Type": "application/json", "x-go-account-id": meId() },
+      headers: { apikey: st.key, Authorization: "Bearer " + st.key, "Content-Type": "application/json", "x-go-account-id": meId(), "x-go-session": (window.GoAccountSession && GoAccountSession.token && GoAccountSession.token(meId())) || "" },
       body: JSON.stringify({ id: id })
     }).then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
