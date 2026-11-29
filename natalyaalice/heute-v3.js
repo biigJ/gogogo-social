@@ -2191,9 +2191,28 @@
     });
   }
 
-  /* Handlungs-Button mitten auf dem Bild (Stil wie „Teilnehmen“): öffnet das bisherige Kreis-Menü */
-  function eventCtaHtml(ev, label) {
-    return '<button type="button" class="acc-rsvp acc-card__join" data-ev-menu="' + esc(ev.id) + '">' + esc(label) + "</button>";
+  var CARET_SVG = '<svg class="acc-cta__ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+
+  /* Hat das Event außer der Hauptaktion noch Optionen (Alternative, Schieben, Zeit/Ort)?
+     Dann wird die Split-Pille mit Caret gezeigt, sonst der einfache Button. */
+  function ctaHasExtras(ev) {
+    if (isMyGroupEvent(ev)) return false;
+    var tm = trackMode(ev);
+    if (ev.item_type !== "alternative" && !ev.circle_id && tm !== "steps") return true;
+    var mineEv = String(ev.user_id) === me() && /^[0-9a-f-]{36}$/i.test(String(ev.id)) && !ev.circle_id;
+    var others = (state.rsvps[String(ev.id)] || []).filter(function (u) { return String(u) !== me(); }).length;
+    return !!(mineEv && !others && (hasTime(ev) || host.pickPlace));
+  }
+
+  /* Handlungs-Button mitten auf dem Bild (Stil wie „Teilnehmen“).
+     Ohne Extras: ganzer Button öffnet das Menü.
+     Mit Extras (split): Label startet sofort, Caret öffnet Start/Alternative/Schieben. */
+  function eventCtaHtml(ev, label, split) {
+    if (!split) return '<button type="button" class="acc-rsvp acc-card__join" data-ev-menu="' + esc(ev.id) + '">' + esc(label) + "</button>";
+    return '<span class="acc-rsvp acc-card__join acc-cta">' +
+      '<button type="button" class="acc-cta__main" data-ev-start="' + esc(ev.id) + '">' + esc(label) + "</button>" +
+      '<button type="button" class="acc-cta__more" data-ev-menu="' + esc(ev.id) + '" aria-label="Alternative oder schieben">' + CARET_SVG + "</button>" +
+      "</span>";
   }
   function eventToolRowHtml(opts) {
     opts = opts || {};
@@ -2656,7 +2675,7 @@
     if (mine && ptR) {
       if (upcoming && day >= todayIso()) actCta = eventCtaHtml(ev, ptR === "coach" ? (day === todayIso() ? "Start" : "Planen") : "Ändern");
     } else if ((mine || groupMember) && upcoming && !gDone && day === todayIso()) {
-      actCta = eventCtaHtml(ev, (trackMode(ev) === "steps" || trackMode(ev) === "ask") && !isMyGroupEvent(ev) ? "Eintragen" : isStarted(gCopy || ev) ? "Weiter" : "Start");
+      actCta = eventCtaHtml(ev, (trackMode(ev) === "steps" || trackMode(ev) === "ask") && !isMyGroupEvent(ev) ? "Eintragen" : isStarted(gCopy || ev) ? "Weiter" : "Start", mine && ctaHasExtras(ev));
     }
     var tools = mine && ptR
       ? eventToolRowHtml({
@@ -5674,6 +5693,14 @@
     return open.length === 1 || (!!lab && lab === String(ev.title || "").toLowerCase());
   }
 
+  /* Direkter Start über die Label-Hälfte der Split-Pille (der Caret öffnet weiter das Menü). */
+  function startPrimary(id) {
+    var ev = evById(id);
+    if (!ev) return;
+    var tm = trackMode(ev);
+    if (tm === "steps" || tm === "ask") return logEvent(ev);
+    return startEvent(ev);
+  }
   function startEvent(ev) {
     /* Nur abfragen (Schritte, Sonstiges): nichts starten, kein Zettel */
     var tmE = trackMode(ev);
@@ -6414,6 +6441,8 @@
     if (invStart) { startInvite(invStart.getAttribute("data-inv-start")); return; }
     var invCancel = t.closest("[data-inv-cancel]");
     if (invCancel) { cancelInvite(invCancel.getAttribute("data-inv-cancel")); return; }
+    var evStart = t.closest("[data-ev-start]");
+    if (evStart) { startPrimary(evStart.getAttribute("data-ev-start")); return; }
     var evMenu = t.closest("[data-ev-menu]");
     if (evMenu) {
       openEventMenu(evMenu.getAttribute("data-ev-menu"));

@@ -14,6 +14,11 @@
 
   var NEWS = [
     {
+      key: "news:2026-11-29-start-caret",
+      at: "2026-11-29T10:30:00Z",
+      text: "Der Start-Knopf auf dem Event hat jetzt rechts einen kleinen Pfeil. Tipp auf Start legt sofort los, Tipp auf den Pfeil zeigt Alternative und Schieben."
+    },
+    {
       key: "news:2026-11-29-alternativen",
       at: "2026-11-29T09:00:00Z",
       text: "Alternative passt jetzt zum Event: Kreis → Alternative zeigt kurze Varianten passend zu Deinem Level. In Stories heißt der Knopf jetzt Kommentieren."
