@@ -53,7 +53,7 @@
       ".gstory__bars .is-now i{animation:gstorybar " + DUR + "ms linear forwards}" +
       ".gstory.is-held .gstory__bars .is-now i{animation-play-state:paused}" +
       "@keyframes gstorybar{from{width:0}to{width:100%}}" +
-      /* „Anzeigen“: springt zur aufgeklappten Kachel in Aktuell (Stil wie der CTA auf der Kachel) */
+      /* „Kommentieren“: springt zur Kachel in Aktuell und öffnet die Kommentare in Aktuell (Stil wie der CTA auf der Kachel) */
       ".gstory__cta{position:absolute;z-index:3;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 40px);min-height:40px;padding:0 22px;border-radius:999px;border:1px solid #F6F1E8;background:#F6F1E8;color:#2A2118;font:700 15px/1 Inter,system-ui,sans-serif;cursor:pointer}" +
       ".gstory.has-cta .gstory__txt{bottom:calc(env(safe-area-inset-bottom,0px) + 96px)}";
     document.head.appendChild(st);

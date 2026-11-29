@@ -6,6 +6,7 @@
  *   3. Woche: Coach trägt Events direkt in die Woche des Coachees ein (events.assigned_by)
  *
  *   4. Wochenplan zuordnen (Laufzeit je Coachee) und sehen, wo der Coachee mitmacht
+ *   5. Alternativen: Auswahl aus dem Katalog je Coachee (go-alternativen.sql, alternatives.js)
  *
  * Host: { rest, sessionAccount, toast, isAdmin, openKursEditor, openLegacyAdmin }
  * Schema: go-coach-portal.sql
@@ -247,6 +248,64 @@
     );
   }
 
+  /* ---------- Alternativen (go-alternativen.sql): Coach legt fest, was der Coachee statt eines Events wählen darf ---------- */
+  function loadAlts() {
+    if (!global.GoAlternatives) { st.alts = "error"; return Promise.resolve(); }
+    GoAlternatives.init({ rest: rest, me: me });
+    return Promise.all([
+      GoAlternatives.loadCatalog(true),
+      rest("go_alternative_assignments?coachee_id=eq." + encodeURIComponent(st.id) + "&select=alternative_id")
+    ]).then(function (r) {
+      st.alts = {
+        all: (r[0] || []).filter(function (a) { return a.is_active !== false; }),
+        assigned: (r[1] || []).map(function (x) { return String(x.alternative_id); })
+      };
+    }).catch(function () { st.alts = "error"; });
+  }
+  function altsHtml() {
+    var a = st.alts;
+    var head = '<section class="cp-sec"><h3>Alternativen</h3>';
+    if (!a) return head + '<p class="cp-hint">Lade…</p></section>';
+    if (a === "error") return head + '<p class="cp-hint">Braucht go-alternativen.sql in Supabase.</p></section>';
+    var mine = a.all.filter(function (x) { return a.assigned.indexOf(String(x.id)) >= 0; });
+    return head +
+      (mine.length
+        ? '<p class="cp-hint">' + esc(st.person && st.person.name ? String(st.person.name).split(" ")[0] : "Dein Coachee") + " sieht nur diese " + mine.length + ", passende zum Event zuerst:</p>" +
+          '<ul class="cp-hint" style="margin:6px 0 10px;padding-left:18px">' + mine.map(function (x) { return "<li>L" + esc(x.level) + " · " + esc(x.title) + "</li>"; }).join("") + "</ul>"
+        : '<p class="cp-hint">Keine Auswahl: Die App schlägt passend zum Event, Level des Wochenplans und Ziel vor.</p>') +
+      '<button type="button" class="cp-btn" data-cp="alts">Auswahl festlegen</button>' +
+      (mine.length ? '<button type="button" class="cp-btn cp-btn--ghost" data-cp="alts-clear" style="margin-top:8px">Auswahl aufheben</button>' : "") +
+      "</section>";
+  }
+  function saveAlts(ids) {
+    var cid = encodeURIComponent(st.id);
+    return rest("go_alternative_assignments?coachee_id=eq." + cid, { method: "DELETE", prefer: "return=minimal" })
+      .then(function () {
+        if (!ids.length) return null;
+        return rest("go_alternative_assignments", {
+          method: "POST", prefer: "return=minimal",
+          body: ids.map(function (id) { return { coachee_id: st.id, alternative_id: id, assigned_by: me() }; })
+        });
+      })
+      .then(function () {
+        st.alts.assigned = ids.slice();
+        if (global.GoAlternatives) GoAlternatives.invalidate();
+        toast(ids.length ? "Alternativen zugeordnet" : "Auswahl aufgehoben");
+        paint();
+      })
+      .catch(function () { toast("Speichern ging nicht (go-alternativen.sql?)"); });
+  }
+  function pickAlts() {
+    var a = st.alts;
+    if (!a || a === "error" || !global.GoDialog) return;
+    var list = a.all.slice().sort(function (x, y) { return (x.level || 1) - (y.level || 1) || (x.sort || 0) - (y.sort || 0); });
+    GoDialog.pick("Alternativen für " + (st.person && st.person.name ? String(st.person.name).split(" ")[0] : "Coachee"),
+      list.map(function (x) {
+        return { label: "L" + (x.level || 1) + " · " + x.title + " (" + (x.fits || []).map(GoAlternatives.fitLabel).join(", ") + ")", value: String(x.id), checked: a.assigned.indexOf(String(x.id)) >= 0 };
+      }), { ok: "Speichern" })
+      .then(function (vals) { if (vals) saveAlts(vals); });
+  }
+
   function weekHtml() {
     var thisMon = mondayOf(todayIso());
     var rows = [];
@@ -376,7 +435,7 @@
     if (!st || !st.root) return;
     var scroll = st.body ? st.body.scrollTop : 0;
     /* Woche nicht mehr als Liste: „Wochentage schieben“ im Wochenplan öffnet die Tage wie bei der Planwahl */
-    st.body.innerHTML = headHtml() + noteHtml() + planHtml() +
+    st.body.innerHTML = headHtml() + noteHtml() + planHtml() + altsHtml() +
       '<section class="cp-sec"><button type="button" class="cp-btn cp-btn--ghost" data-cp="end-coaching" style="color:#C7413B;border-color:#C7413B">Coaching beenden</button></section>';
     bindWheels();
     st.body.scrollTop = scroll;
@@ -543,6 +602,8 @@
       if (e.target.closest(".cp-ev__x")) return;
       return moveEvent(t.getAttribute("data-id"));
     }
+    if (act === "alts") return pickAlts();
+    if (act === "alts-clear") return saveAlts([]);
     if (act === "end-plan") return endPlan();
     if (act === "end-coaching") return endCoaching();
     if (act === "add") return openAdd(t.getAttribute("data-iso"));
@@ -722,7 +783,7 @@
         paint();
       }
     });
-    Promise.all([loadPerson(), loadNote(), loadCourses(), loadWeek(), loadPlans(), loadEnrollment(), loadJoined(), loadRequest()]).then(paint);
+    Promise.all([loadPerson(), loadNote(), loadCourses(), loadWeek(), loadPlans(), loadEnrollment(), loadJoined(), loadRequest(), loadAlts()]).then(paint);
   }
 
   global.GoCoachPortal = { open: open, close: close };

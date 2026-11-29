@@ -14,6 +14,11 @@
 
   var NEWS = [
     {
+      key: "news:2026-11-29-alternativen",
+      at: "2026-11-29T09:00:00Z",
+      text: "Alternative passt jetzt zum Event: Kreis → Alternative zeigt kurze Varianten passend zu Deinem Level. In Stories heißt der Knopf jetzt Kommentieren."
+    },
+    {
       key: "news:2026-11-27-track",
       at: "2026-11-27T21:50:00Z",
       text: "Schritte und Sonstiges trägst Du jetzt direkt ein, ohne Start. Ausdauer: Timer oder nachträglich Strecke und Dauer."
