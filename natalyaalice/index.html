@@ -4699,6 +4699,8 @@
     /* Plus → Stressabbau: Knopf „Entstressen“ und gelber Zettel, der hinter der oberen Kante hervorlugt */
     .acc-destress { display: inline-flex; align-items: center; margin: 0 0 10px; min-height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: #FFE680; color: #3B2F00; font: 700 14px/1 Inter, system-ui, sans-serif; cursor: pointer; }
     .acc-card.has-postit { position: relative; margin-top: 30px; }
+    /* erledigt + verkleinert (is-wallet/is-shrunk setzen margin-top 0): Platz für den Zettel bleibt, sonst deckt die Karte darüber die Schrift */
+    .acc-card.has-postit:not(#_) { margin-top: 30px !important; }
     .acc-card.has-postit > .acc-card__media { position: relative; z-index: 1; }
     .acc-postit-peek { position: absolute; z-index: 0; top: -26px; left: 18px; right: 18px; height: 60px; padding: 6px 12px 0; box-sizing: border-box;
       background: #FFE680; color: #9A7A00; border-radius: 4px 4px 0 0; transform: rotate(-1deg); box-shadow: 0 -2px 8px rgba(0,0,0,.12);
@@ -20630,6 +20632,8 @@
           if (body) body.scrollTop = 0;
         }
         syncRailNav(rail, document.getElementById("go-rail-nav"));
+        /* Stressabbau: Liste der Notizen beim Öffnen neu lesen (Rail wird nicht neu gebaut, neue Zettel fehlten sonst) */
+        if (key === "stress" && slide && slide.querySelector("[data-pi-list]") && window.__goPostitsRefresh) window.__goPostitsRefresh(slide);
       }
 
       function bindGoRailHardSnap(rail) {
@@ -20984,6 +20988,8 @@
           }).join("");
         });
       }
+
+      window.__goPostitsRefresh = mountPostits;
 
       function mountKraftTracking(card) {
         if (!window.GoKraftTracking || !card) return;
