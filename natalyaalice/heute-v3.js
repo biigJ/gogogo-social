@@ -779,6 +779,8 @@
     var byFp = {};
     (rows || []).forEach(function (e) {
       if (!e || !e.id) return;
+      /* Ernährung läuft über food-challenge.js (Abend-Check); alte 19-Uhr-Events nicht in Stories, Begrüßung, Feed */
+      if (global.GoFood && e.item_type === "nutrition_log") return;
       var id = String(e.id);
       byId[id] = e;
     });
