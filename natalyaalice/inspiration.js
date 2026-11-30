@@ -125,6 +125,16 @@
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.4 11.6V5.3a1.35 1.35 0 0 1 2.7 0v5.2h.5V3.6a1.35 1.35 0 0 1 2.7 0v6.9h.5V4.5a1.35 1.35 0 0 1 2.7 0v7.1h.5V7.3a1.35 1.35 0 0 1 2.7 0v7.6c0 4.4-3 7.6-7.2 7.6-2.6 0-4.6-1.2-6-3.3l-3.1-4.7a1.4 1.4 0 0 1 2.2-1.7l1.9 2.2z"/></svg>';
   var STATUS = { entwurf: "Entwurf", eingereicht: "Eingereicht", abgelehnt: "Abgelehnt" };
   function stOf(r) { return r.published ? "veroeffentlicht" : (r.status || "entwurf"); }
+  /* Zum Einreichen nötig: Überschrift, ein Foto, Text ab 500 Zeichen. Film und Steckbrief können folgen */
+  var MIN_TEXT = 500;
+  function missingFor(d) {
+    var out = [];
+    if (!String(d.headline || "").trim()) out.push("Überschrift");
+    if (!(d.photos || []).filter(Boolean).length) out.push("mindestens ein Foto");
+    var n = String(d.editorial || "").trim().length;
+    if (n < MIN_TEXT) out.push("Text: " + n + " von " + MIN_TEXT + " Zeichen");
+    return out;
+  }
   function mine(r) { return !!(r && host.me && String(r.account_id || "") === String(host.me() || "")); }
   function cover(r) { return (r.photos && r.photos[0]) || r.film_poster || ""; }
   function missing(err) { return /go_inspiration|relation|schema cache|PGRST20/i.test(String((err && err.message) || "")); }
@@ -148,7 +158,7 @@
       if (!t) return;
       if (t.hasAttribute("data-gin-hand")) { GoDialog.alert("Wischen für weitere Porträts."); return; }
       if (t.hasAttribute("data-gin-new")) {
-        var own = (rows || []).filter(function (x) { return mine(x) && !x.published; })[0];
+        var own = (rows || []).filter(function (x) { return mine(x); })[0];
         edit(isAdmin() ? null : own || null, function () { mount(el); });
         return;
       }
@@ -161,6 +171,7 @@
       if (isAdmin()) top.innerHTML = '<button type="button" class="gin-new gin-cta" data-gin-new>Neuer Beitrag</button>';
       else if (!ownAny) top.innerHTML = '<button type="button" class="gin-new gin-cta" data-gin-new>Deine Geschichte einreichen</button>';
       else if (!ownAny.published) top.innerHTML = '<button type="button" class="gin-new" data-gin-new>Dein Beitrag: ' + esc(STATUS[stOf(ownAny)] || "") + " · bearbeiten</button>";
+      else top.innerHTML = '<button type="button" class="gin-new" data-gin-new>' + (ownAny.pending_at ? "Deine Änderung wird geprüft · bearbeiten" : "Deinen Beitrag erweitern") + "</button>";
       if (!list0.length) {
         list.innerHTML = '<p class="gin-empty">' + (isAdmin() ? "Noch keine Beiträge. Leg den ersten über „Neuer Beitrag“ an." : "Die ersten Porträts kommen bald.") + "</p>";
         return;
@@ -248,9 +259,9 @@
     ensureCss();
     var page = document.createElement("div");
     page.className = "gin-page";
-    var canEdit = isAdmin() || (mine(r) && !r.published);
+    var canEdit = isAdmin() || mine(r);
     page.innerHTML = '<div class="gin-page__bar"><button type="button" class="gin-x" data-gin-close aria-label="Schließen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>' +
-      (canEdit ? '<button type="button" data-gin-edit>' + (isAdmin() && stOf(r) === "eingereicht" ? "Prüfen" : "Bearbeiten") + "</button>" : "") + "</div>" +
+      (canEdit ? '<button type="button" data-gin-edit>' + (isAdmin() && stOf(r) === "eingereicht" ? "Prüfen" : !isAdmin() && r.published ? "Erweitern" : "Bearbeiten") + "</button>" : "") + "</div>" +
       '<article class="gin-art">' + layoutOf(r).map(function (k) { return blockHtml(k, r, false); }).join("") +
       (r.account_id && host.openProfile ? '<div class="gin-body"><button type="button" class="gin-profile gin-cta" data-gin-profile>Profil von ' + esc(String(r.name || "").split(" ")[0]) + " ansehen</button></div>" : "") +
       "</article>";
@@ -305,9 +316,13 @@
      Admins schieben Blöcke mit ↑ ↓, verknüpfen das Profil, geben frei. */
   function edit(r, onChange) {
     var admin = isAdmin();
-    if (!admin && r && (!mine(r) || r.published)) return;
+    if (!admin && r && !mine(r)) return;
     ensureCss();
-    var d = Object.assign({ name: admin ? "" : (host.myName ? host.myName() : ""), headline: "", photos: [], film_parts: {}, published: false, film_sec: 30, sort: 0, status: "entwurf" }, r || {});
+    /* veröffentlicht: Nutzer und Prüfung (opts.pending) arbeiten auf der eingereichten Änderung, die freigegebene Fassung bleibt online */
+    var live = !!(r && r.published);
+    var usePending = live && r.pending && (!admin || (edit._pending === r.id));
+    edit._pending = null;
+    var d = Object.assign({ name: admin ? "" : (host.myName ? host.myName() : ""), headline: "", photos: [], film_parts: {}, published: false, film_sec: 30, sort: 0, status: "entwurf" }, r || {}, usePending ? r.pending : {});
     d.photos = (d.photos || []).slice(0, 3);
     d.layout = layoutOf(d);
     if (!admin) d.account_id = host.me();
@@ -335,8 +350,9 @@
           blockHtml(k, d, true) + "</section>";
       }).join("");
       page.innerHTML = '<div class="gin-page__bar"><button type="button" data-ge="cancel">Abbrechen</button>' +
-        '<button type="button" class="gin-cta" data-ge="save">Speichern</button></div>' +
-        (d.review_note && stNow === "abgelehnt" ? '<p class="gin-note"><b>Rückmeldung:</b> ' + esc(d.review_note) + "</p>" : "") +
+        (!admin && live ? "" : '<button type="button" class="gin-cta" data-ge="save">' + (admin && usePending ? "Änderung übernehmen" : "Speichern") + "</button>") + "</div>" +
+        (!admin && live && r.pending_at ? '<p class="gin-note">Deine Änderung wird geprüft. Bis zur Freigabe bleibt die bisherige Fassung online.</p>' : "") +
+        (d.review_note && (stNow === "abgelehnt" || (live && !admin && !r.pending_at)) ? '<p class="gin-note"><b>Rückmeldung:</b> ' + esc(d.review_note) + "</p>" : "") +
         '<article class="gin-art">' + blocks + "</article>" +
         '<div class="gin-body gin-panel">' +
         '<details><summary>Notizen zum Film</summary><p class="gin-hint">Für die Planung, erscheinen nicht im Beitrag.</p>' +
@@ -346,7 +362,7 @@
         "</details>" +
         (admin
           ? ""
-          : '<div class="gin-row"><button type="button" class="gin-btn is-dark gin-wide gin-cta" data-ge="submit">' + (stNow === "eingereicht" ? "Erneut einreichen" : "Zur Prüfung einreichen") + "</button></div>") +
+          : '<div class="gin-row"><button type="button" class="gin-btn is-dark gin-wide gin-cta" data-ge="submit">' + (live ? "Änderung zur Prüfung einreichen" : stNow === "eingereicht" ? "Erneut einreichen" : "Zur Prüfung einreichen") + "</button></div>") +
         (r ? '<div class="gin-row"><button type="button" class="gin-btn" data-ge="delete">Beitrag löschen</button></div>' : "") +
         "</div>";
     }
@@ -435,6 +451,10 @@
       if (submitting) a = "save";
       if (a !== "save") return;
       if (!String(d.name || "").trim()) { GoDialog.alert("Bitte einen Namen eintragen."); return; }
+      if (submitting) {
+        var miss = missingFor(d);
+        if (miss.length) { GoDialog.alert("Zum Einreichen fehlt noch:", { body: miss.join("\n") + "\n\nDer Film kann später folgen." }); return; }
+      }
       var photosClean = d.photos.filter(Boolean).slice(0, 3);
       var body = {
         account_id: d.account_id || null, name: String(d.name).trim(), headline: d.headline || null,
@@ -451,10 +471,13 @@
         : Promise.resolve(true);
       ask.then(function (yes) {
         if (!yes) return;
-        var req = r
+        if (admin && usePending) { body.pending = null; body.pending_at = null; }
+        var req = !admin && live
+          ? host.rest("rpc/go_inspiration_propose", { method: "POST", body: { p_id: r.id, p_data: body } })
+          : r
           ? host.rest("go_inspiration?id=eq." + encodeURIComponent(r.id), { method: "PATCH", prefer: "return=minimal", body: body })
           : host.rest("go_inspiration", { method: "POST", prefer: "return=minimal", body: Object.assign({ created_by: host.me() || null }, body) });
-        req.then(function () { page.remove(); if (host.toast) host.toast(submitting ? "Eingereicht. Du hörst von uns." : "Gespeichert"); if (onChange) onChange(); })
+        req.then(function () { page.remove(); if (host.toast) host.toast(submitting ? "Eingereicht. Du hörst von uns." : admin && usePending ? "Änderung übernommen" : "Gespeichert"); if (onChange) onChange(); })
           .catch(function (err) { GoDialog.alert(missing(err) ? "Speichern geht erst mit go-inspiration.sql in Supabase." : "Speichern ging nicht."); });
       });
     });
@@ -496,8 +519,9 @@
     forAccount: forAccount,
     /* Admin-Reiter Inspiration: Beitrag im Editor öffnen */
     create: function (done) { if (host) edit(null, done); },
-    edit: function (id, done) {
+    edit: function (id, done, opts) {
       if (!host) return;
+      if (opts && opts.pending) edit._pending = id;
       host.rest("go_inspiration?id=eq." + encodeURIComponent(id) + "&select=*").then(function (x) { if (x && x[0]) edit(x[0], done); });
     },
     view: function (id) {
