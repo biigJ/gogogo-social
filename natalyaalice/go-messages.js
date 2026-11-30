@@ -14,6 +14,11 @@
 
   var NEWS = [
     {
+      key: "news:2026-11-30-inspiration",
+      at: "2026-11-30T07:00:00Z",
+      text: "Neu unter Plus: Inspiration. Porträts von Menschen aus der Community mit kurzem Film, Fotos und Geschichte."
+    },
+    {
       key: "news:2026-11-30-friend-browse",
       at: "2026-11-30T06:30:00Z",
       text: "Community → Meine Freunde in der quadratischen Ansicht: waagerecht durch Deine Freunde wischen. Suchen → Meine Orte zeigt Leute an Deinen Orten, die gefunden werden wollen."

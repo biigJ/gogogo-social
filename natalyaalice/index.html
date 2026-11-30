@@ -9202,10 +9202,11 @@
   <script src="/natalyaalice/admin-inbox.js?v=ga-61-kpi"></script>
   <script src="/natalyaalice/coach-reviews.js?v=gcr-7"></script>
   <script src="/natalyaalice/coach-browse.js?v=gcb-4"></script>
+  <script src="/natalyaalice/inspiration.js?v=gin-1"></script>
   <script src="/natalyaalice/friend-browse.js?v=gfb-5"></script>
   <script src="/natalyaalice/go-dialog.js?v=dlg-36"></script>
   <script src="/natalyaalice/go-usage.js?v=gus-5"></script>
-  <script src="/natalyaalice/go-messages.js?v=msg-41"></script>
+  <script src="/natalyaalice/go-messages.js?v=msg-42"></script>
   <script src="/natalyaalice/go-onboarding.js?v=gob-5"></script>
   <script src="/natalyaalice/go-zirkel-setup.js?v=gz-5"></script>
   <script src="/natalyaalice/ausdauer-timer.js?v=gtm-4"></script>
@@ -9214,7 +9215,7 @@
   <script src="/natalyaalice/go-chat.js?v=gch-6"></script>
   <script src="/natalyaalice/place-picker.js?v=pp-4"></script>
   <script src="/natalyaalice/woche-reels.js?v=woche-138"></script>
-  <script src="/natalyaalice/support.js?v=support-39"></script>
+  <script src="/natalyaalice/support.js?v=support-40"></script>
   <script src="/natalyaalice/pt-calendar.js?v=gpt-4"></script>
   <script src="/natalyaalice/coach-group.js?v=gcg-8"></script>
   <script>
@@ -20418,7 +20419,7 @@
           var gear = document.getElementById("go-rail-gear");
           var gk = slide ? String(slide.dataset.offer || "") : "";
           if (gear) {
-            gear.hidden = !gk || gk === "toc" || gk === "coach_offer" || gk === "zirkel" || gk === "orte" || !plusOfferOwned({ key: gk, type: gk });
+            gear.hidden = !gk || gk === "toc" || gk === "coach_offer" || gk === "zirkel" || gk === "orte" || gk === "inspiration" || !plusOfferOwned({ key: gk, type: gk });
             gear.dataset.offer = gk;
             gear.dataset.title = label;
           }
@@ -20950,6 +20951,27 @@
           method: "PATCH", prefer: "return=minimal", body: { workout_places: list, workout_place: list[0] || "" }
         }).catch(function () {});
       }
+      /* Plus → Inspiration (inspiration.js, go-inspiration.sql): Porträts, Admins schreiben und laden Fotos/Film hoch */
+      function mountInspiration(card) {
+        if (!window.GoInspiration || !card) return;
+        var panel = card.querySelector("[data-gin-panel]");
+        if (panel && panel.dataset.ginReady) return;
+        if (!panel) {
+          panel = document.createElement("div");
+          panel.setAttribute("data-gin-panel", "1");
+          (card.querySelector(":scope > .go-slide__body") || card).appendChild(panel);
+        }
+        panel.dataset.ginReady = "1";
+        GoInspiration.init({
+          rest: rest,
+          me: function () { return sessionAccount ? sessionAccount.id : ""; },
+          isAdmin: function () { return !!(sessionAccount && (sessionAccount.is_admin || ["5f86ab1e-2043-4944-8196-1bec0c6b0130", "2d3ab029-0a5f-4388-8da7-52501a87dc8c"].indexOf(String(sessionAccount.id)) !== -1)); },
+          storage: { url: SUPABASE_URL, key: SUPABASE_KEY },
+          openProfile: function (p) { openProfile(p); },
+          toast: function (m) { gogogoToast(m); }
+        });
+        GoInspiration.mount(panel);
+      }
       function mountOrte(card) {
         if (!window.GoOrte || !card) return;
         var panel = card.querySelector("[data-gor-panel]");
@@ -20992,6 +21014,12 @@
                 arr.push("stress");
                 localStorage.setItem(plusPickKey(), JSON.stringify(arr));
                 localStorage.setItem(plusPickKey() + "_stress", "1");
+              }
+              /* neue Kachel „Inspiration“ (30.11.): einmal aufnehmen */
+              if (arr.indexOf("inspiration") < 0 && !localStorage.getItem(plusPickKey() + "_inspiration")) {
+                arr.push("inspiration");
+                localStorage.setItem(plusPickKey(), JSON.stringify(arr));
+                localStorage.setItem(plusPickKey() + "_inspiration", "1");
               }
               if (arr.indexOf("orte") < 0 && !localStorage.getItem(plusPickKey() + "_orte")) {
                 arr.push("orte");
@@ -21119,6 +21147,8 @@
         if (offer.key === "coach_offer" && !!(sessionIsTrainer || (sessionAccount && sessionAccount.is_trainer))) owned = true;
         /* Orte: gratis und ohne Aktivieren, Kachel zeigt „Aktiv“ */
         if (offer.key === "orte") owned = true;
+        /* Inspiration: gratis, ohne Aktivieren */
+        if (offer.key === "inspiration") owned = true;
         return !!owned;
       }
       function plusStore(name, val) {
@@ -21131,7 +21161,7 @@
       }
       function sortPlusOffers(list) {
         /* Voreinstellung beim ersten Öffnen (Joscha 24.11.) */
-        var order = plusStore("order") || ["stempelkarte", "web_call", "uebungen", "orte", "stress", "coach_offer", "ernaehrung", "kraft_tracking", "routine"];
+        var order = plusStore("order") || ["stempelkarte", "web_call", "inspiration", "uebungen", "orte", "stress", "coach_offer", "ernaehrung", "kraft_tracking", "routine"];
         var seen = plusStore("active_seen");
         var active = list.filter(plusOfferOwned).map(function (o) { return o.key; });
         /* frisch aktiviert (nicht im letzten Stand): nach ganz oben */
@@ -21341,7 +21371,8 @@
           kraft_tracking: "/assets/gogogo/Jelena-Pullups-1600.webp",
           uebungen: "/assets/gogogo/gogogo-upperbody-Video-Poster-1600.webp",
           orte: "/assets/gogogo/gogogo-Orte-1600.webp",
-          stress: "/assets/gogogo/gogogo-mobility-Video-Poster-1600.webp"
+          stress: "/assets/gogogo/gogogo-mobility-Video-Poster-1600.webp",
+          inspiration: "/assets/gogogo/Jelena-smile-1600.webp"
         };
         var offers =
           window.GoSupport && GoSupport.getOffers
@@ -21446,6 +21477,7 @@
                 if (of.key === "kraft_tracking" && ownedNow) mountKraftTracking(existing[ei]);
                 if (of.key === "uebungen" && ownedNow) mountExLinks(existing[ei]);
                 if (of.key === "orte") mountOrte(existing[ei]);
+                if (of.key === "inspiration") mountInspiration(existing[ei]);
                 if (isZ && ffcLoggedNow) {
                   var lbKeep = existing[ei].querySelector("#go-zirkel-board");
                   var recKeep = existing[ei].querySelector("#go-zirkel-records");
@@ -21796,6 +21828,12 @@
             cta.hidden = true; cta.style.display = "none";
             card.classList.add("go-slide--pins");
             mountKraftTracking(card);
+          }
+          if (offer.key === "inspiration") {
+            /* Inspiration: gleich die Beiträge (Magazin), kein Aktivieren */
+            cta.hidden = true; cta.style.display = "none";
+            card.classList.add("go-slide--pins");
+            mountInspiration(card);
           }
           if (offer.key === "orte") {
             /* Orte: gleich das Raster (wie Videos aktiv), kein Buchen */
