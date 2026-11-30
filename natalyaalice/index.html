@@ -6947,6 +6947,15 @@
     .profile-rating .gcr-stars svg { width: 18px; height: 18px; }
     .profile-rating__more { margin-left: 4px; text-decoration: underline; text-underline-offset: 3px; opacity: .75; }
     .go-coach-rating { margin: 4px 0 12px; }
+    /* Plus → Stressabbau: Zettel-Liste */
+    .go-pi-list { display: flex; flex-direction: column; gap: 14px; padding: 6px 2px 24px; }
+    .go-pi:not(#_) { display: flex; flex-direction: column; gap: 6px; width: 100%; margin: 0; padding: 14px 16px; box-sizing: border-box; border: 0; border-radius: 3px;
+      background: #FFE680 !important; color: #3B2F00 !important; text-align: left; transform: rotate(-.8deg); box-shadow: 0 6px 14px rgba(0,0,0,.14); cursor: pointer; }
+    .go-pi.is-tilt:not(#_) { transform: rotate(.7deg); }
+    .go-pi__when { font: 700 13px/1.2 Inter, system-ui, sans-serif; opacity: .75; }
+    .go-pi__text { font: 500 15px/1.4 Inter, system-ui, sans-serif; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .go-pi.is-open .go-pi__text { display: block; -webkit-line-clamp: unset; overflow: visible; }
+    .go-pi-empty { margin: 8px 0; font: 500 14px/1.4 Inter, system-ui, sans-serif; opacity: .7; }
     body.is-session .profile-coach-goal {
       display: flex;
       align-items: baseline;
@@ -9191,7 +9200,7 @@
   <script src="/natalyaalice/go-zirkel-setup.js?v=gz-5"></script>
   <script src="/natalyaalice/ausdauer-timer.js?v=gtm-4"></script>
   <script src="/natalyaalice/share-card.js?v=sc-1"></script>
-  <script src="/natalyaalice/heute-v3.js?v=feed-241"></script>
+  <script src="/natalyaalice/heute-v3.js?v=feed-242"></script>
   <script src="/natalyaalice/go-chat.js?v=gch-6"></script>
   <script src="/natalyaalice/place-picker.js?v=pp-4"></script>
   <script src="/natalyaalice/woche-reels.js?v=woche-138"></script>
@@ -20409,7 +20418,10 @@
         gear.addEventListener("click", function () {
           var k = gear.dataset.offer;
           if (!k || !window.GoDialog || !window.GoSupport || !GoSupport.cancelOffer) return;
-          GoDialog.confirm((gear.dataset.title || "Plus-Punkt") + " deaktivieren?", { ok: "Deaktivieren", cancel: "Abbrechen" }).then(function (yes) {
+          GoDialog.choose(gear.dataset.title || "Plus-Punkt", [{ label: "Funktion beenden", value: "end" }]).then(function (v) {
+            if (v !== "end") return false;
+            return GoDialog.confirm((gear.dataset.title || "Plus-Punkt") + " beenden?", { ok: "Beenden", cancel: "Abbrechen" });
+          }).then(function (yes) {
             if (!yes) return;
             GoSupport.cancelOffer(k).then(function () {
               paintGoRail(true);
@@ -20839,6 +20851,34 @@
       }
 
       /* Kraft-Tracking-Liste in den Plus-Slide hängen (Inhalt scrollt in .go-slide__body mit) */
+      /* Plus → Stressabbau aktiv: Zettel („Mental Upload“) neueste zuerst, Datum + Training, Tipp klappt den Text auf */
+      function mountPostits(card) {
+        var box = card.querySelector("[data-pi-list]");
+        if (!box) {
+          box = document.createElement("div");
+          box.setAttribute("data-pi-list", "1");
+          box.className = "go-pi-list";
+          (card.querySelector(":scope > .go-slide__body") || card).appendChild(box);
+          box.addEventListener("click", function (e) {
+            var it = e.target.closest(".go-pi");
+            if (it) it.classList.toggle("is-open");
+          });
+        }
+        if (!window.HeuteAccountability || !HeuteAccountability.postitList) return;
+        HeuteAccountability.postitList().then(function (list) {
+          if (!list.length) {
+            box.innerHTML = '<p class="go-pi-empty">Noch keine Notizen. Ab einer Stunde vor dem Training klebt ein Zettel auf Deinem Event.</p>';
+            return;
+          }
+          box.innerHTML = list.map(function (x, i) {
+            var d = x.at ? new Date(x.at) : null;
+            var when = d && !isNaN(d.getTime()) ? d.toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric", timeZone: "Europe/Berlin" }) : "";
+            return '<button type="button" class="go-pi' + (i % 2 ? " is-tilt" : "") + '"><span class="go-pi__when">' + escapeHtml([when, x.title].filter(Boolean).join(" · ")) +
+              '</span><span class="go-pi__text">' + escapeHtml(x.text) + "</span></button>";
+          }).join("");
+        });
+      }
+
       function mountKraftTracking(card) {
         if (!window.GoKraftTracking || !card) return;
         var panel = card.querySelector("[data-kt-panel]");
@@ -21751,7 +21791,12 @@
             card.classList.add("go-slide--pins");
             mountOrte(card);
           }
-          if (offer.key === "stress") cta.textContent = owned ? "Aktiv" : "Aktivieren";
+          if (offer.key === "stress" && owned) {
+            /* aktiv: ohne Bild, Text und Button; nur die Zettel mit Datum, Tipp klappt auf. Beenden über das Zahnrad oben */
+            cta.hidden = true; cta.style.display = "none";
+            card.classList.add("go-slide--pins");
+            mountPostits(card);
+          } else if (offer.key === "stress") cta.textContent = "Aktivieren";
           if (offer.key === "uebungen") {
             /* Videos: nicht aktiv = Bild, Text, „Aktivieren“; aktiv = nur das Raster (ohne Bild und Text oben) */
             if (owned) {
