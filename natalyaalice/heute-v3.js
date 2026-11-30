@@ -4707,7 +4707,13 @@
       });
       return;
     }
-    ask(cancel ? "Teilnahme absagen?" : "Event löschen? Das lässt sich nicht rückgängig machen.", cancel ? "Absagen" : "Löschen").then(function (ok) {
+    /* Gruppentraining (regelmäßig über Plus → Gruppe): nur dieser Termin, die Serie bleibt */
+    var evX = cancel ? evById(eventId) : null;
+    var oneDate = evX && evX.group_id && String(evX.user_id) !== me()
+      ? new Date(evX.starts_at).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric", timeZone: "Europe/Berlin" })
+      : "";
+    ask(cancel ? (oneDate ? (evX.title || "Gruppentraining") + " am " + oneDate + " absagen?\n\nNur dieser Termin. An den anderen Tagen bleibst Du dabei." : "Teilnahme absagen?")
+      : "Event löschen? Das lässt sich nicht rückgängig machen.", cancel ? "Absagen" : "Löschen").then(function (ok) {
       if (ok) removeEventNow(eventId, cancel);
     });
   }
