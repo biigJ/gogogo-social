@@ -18,6 +18,7 @@
   var host = null;
   var settings = null; /* { bedtime, bmr } */
   var dayCache = {}; /* iso → { eat, burn } für die Karte in Aktuell */
+  var photoFor = {}; /* iso → { file, url } Foto zur Zusammenfassung, bis „Tag abschließen“ */
   var MEALS = ["Frühstück", "Vormittag", "Mittagessen", "Pre-Workout", "Post-Workout", "Nachmittag", "Abendessen", "Abend-Snack"];
   var MOVES = [["Gehen", 4], ["Laufen", 10], ["Rad", 7], ["Kraft", 6], ["Schwimmen", 8], ["Haushalt / Garten", 4], ["Sonstiges", 5]];
   var KCAL_MIN = { kraft: 6, ausdauer: 9, zirkel: 10, alternative: 4 };
@@ -179,7 +180,18 @@
       ".gfood-plus__inv .gfood__btns{margin-top:10px}" +
       ".gfood-plus__inv .gfood__btn{border-color:#3B2F00;color:#3B2F00}" +
       ".gfood-plus__inv .gfood__btn.is-dark{background:#3B2F00;color:#FFE680}" +
-      ".gfood-plus__day{display:flex;justify-content:space-between;gap:10px;width:100%;padding:10px 2px;border:0;border-bottom:1px solid rgba(42,33,24,.12);background:none;color:inherit;font:400 14px/1.3 Inter,system-ui,sans-serif;text-align:left;cursor:pointer}";
+      ".gfood-plus__day{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;width:100%;padding:10px 2px;border:0;border-bottom:1px solid rgba(42,33,24,.12);background:none;color:inherit;font:400 14px/1.3 Inter,system-ui,sans-serif;text-align:left;cursor:pointer;font-variant-numeric:tabular-nums}" +
+      ".gfood-plus__day small{opacity:.7;font-size:13px}" +
+      ".gfood-plus__day em{font-style:normal;font-weight:600;min-width:64px;text-align:right}" +
+      ".gfood-plus__day em.is-ok{color:#2E7D4F}.gfood-plus__day em.is-over{color:#C7413B}" +
+      ".gfood__avg{margin:0 0 10px;padding:12px 12px 10px;border-radius:14px;background:#E9E1D3}" +
+      ".gfood__avg .gfood__bal{margin:0}" +
+      ".gfood__avg p{margin:8px 0 0;text-align:center;font:400 13px/1.4 Inter,system-ui,sans-serif}" +
+      ".gfood__recs{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px}" +
+      ".gfood__rec{max-width:100%;min-height:32px;padding:4px 12px;border-radius:999px;border:1px solid rgba(42,33,24,.3);background:#fff;color:#2A2118;font:500 13px/1.3 Inter,system-ui,sans-serif;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+      ".gfood__photo{display:flex;align-items:center;gap:10px;margin:12px 0 0}" +
+      ".gfood__photo img{width:64px;height:64px;object-fit:cover;border-radius:12px}" +
+      ".gfood__photo .gfood__btn{flex:1}";
     document.head.appendChild(st);
   }
   function sheet(html, onClick) {
@@ -211,12 +223,21 @@
           : '<label>Mahlzeit<select data-f="title">' + MEALS.map(function (m) { return "<option" + (m === cur.title ? " selected" : "") + ">" + esc(m) + "</option>"; }).join("") + "</select></label>" +
             '<label>Uhrzeit<input data-f="at" type="time" value="' + esc(cur.at || nowHHMM()) + '" /></label>') +
         "</div>" +
-        (isMove ? "" : '<label>Was gab es?<textarea data-f="text" placeholder="z. B. 2 Scheiben Vollkornbrot mit Käse, 1 Apfel">' + esc(cur.text || "") + "</textarea></label>") +
+        (isMove ? "" : '<label>Was gab es?<textarea data-f="text" placeholder="z. B. 2 Scheiben Vollkornbrot mit Käse, 1 Apfel">' + esc(cur.text || "") + "</textarea></label>" +
+          (cur.id ? "" : '<div class="gfood__recs" data-gf-recs></div>')) +
         '<label>kcal (leer = geschätzt)<input data-f="kcal" type="text" inputmode="numeric" value="' + esc(cur.kcalManual ? cur.kcal : "") + '" /></label>' +
         "</div>" +
         '<div class="gfood__btns"><button type="button" class="gfood__btn" data-gf-cancel>Abbrechen</button><button type="button" class="gfood__btn is-dark" data-gf-save>Speichern</button></div>' +
         (cur.id ? '<div class="gfood__btns"><button type="button" class="gfood__btn is-wide" data-gf-del>Löschen</button></div>' : ""),
         function (e, root) {
+          var rc = e.target.closest && e.target.closest("[data-gf-rec]");
+          if (rc) {
+            var r = recipeCache && recipeCache[Number(rc.getAttribute("data-gf-rec"))];
+            if (!r) return;
+            root.querySelector('[data-f="text"]').value = r.text;
+            root.querySelector('[data-f="kcal"]').value = r.kcal ? String(r.kcal) : "";
+            return;
+          }
           var t = e.target.closest && e.target.closest("[data-gf-cancel],[data-gf-save],[data-gf-del]");
           if (!t) return;
           if (t.hasAttribute("data-gf-cancel")) { root.remove(); resolve(null); return; }
@@ -246,8 +267,53 @@
           root.remove();
           resolve(out);
         });
+      var recBox = el.querySelector("[data-gf-recs]");
+      if (recBox) loadRecipes().then(function (list) {
+        recBox.innerHTML = list.slice(0, 8).map(function (r, i) { return '<button type="button" class="gfood__rec" data-gf-rec="' + i + '">' + esc(r.text) + "</button>"; }).join("");
+      });
       var first = el.querySelector(isMove ? '[data-f="min"]' : '[data-f="text"]');
       if (first && !cur.id) setTimeout(function () { try { first.focus(); } catch (eF) {} }, 120);
+    });
+  }
+
+  /* ---------- Meine Rezepte: wächst aus den eigenen Mahlzeiten (gleicher Text = ein Rezept) ---------- */
+  var recipeCache = null;
+  function recKey(t) { return String(t || "").toLowerCase().replace(/[.,;!]+$/g, "").replace(/\s+/g, " ").trim(); }
+  function loadRecipes() {
+    return rest("go_food_log?account_id=eq." + encodeURIComponent(me()) + "&kind=eq.meal&select=title,text,kcal,day,created_at&order=created_at.desc&limit=500").then(function (rows) {
+      var by = {}, list = [];
+      (rows || []).forEach(function (l) {
+        var k = recKey(l.text);
+        if (!k) return;
+        if (!by[k]) { by[k] = { text: String(l.text).trim(), kcal: Math.round(Number(l.kcal || 0)), meal: l.title || "", n: 0, last: l.day }; list.push(by[k]); }
+        by[k].n++;
+      });
+      list.sort(function (a, b) { return b.n - a.n || String(b.last).localeCompare(String(a.last)); });
+      recipeCache = list;
+      return list;
+    }).catch(function () { recipeCache = []; return []; });
+  }
+  function openRecipes() {
+    loadRecipes().then(function (list) {
+      var rows = list.map(function (r, i) {
+        return '<button type="button" class="wr-dayrow" data-gf-use="' + i + '"><div class="wr-dayrow__mid"><div class="gfood__row"><span class="gfood__t">' + esc(r.text) + "</span><small>" + fmt(r.kcal) + " kcal</small></div>" +
+          '<span class="gfood__txt">' + esc((r.meal ? r.meal + " · " : "") + r.n + "× gegessen") + "</span></div><span></span></button>";
+      }).join("");
+      sheet('<h2 class="gfood__title">Meine Rezepte</h2><p class="gfood__sub">Wächst mit jeder Mahlzeit, die Du einträgst. Tippen trägt sie heute ein.</p>' +
+        '<div class="wr-days wr-days--all">' + (rows || '<p class="gfood__note">Noch leer. Trag Deine erste Mahlzeit ein.</p>') + "</div>" + closeBtn(), function (e, root) {
+        var u = e.target.closest && e.target.closest("[data-gf-use]");
+        if (!u) return;
+        var r = list[Number(u.getAttribute("data-gf-use"))];
+        if (!r) return;
+        var at = nowHHMM();
+        var meal = r.meal && MEALS.indexOf(r.meal) >= 0 ? r.meal : "Mittagessen";
+        GoDialog.confirm(meal + " heute um " + at + " eintragen?", { body: r.text + " · " + fmt(r.kcal) + " kcal", ok: "Eintragen", cancel: "Abbrechen" }).then(function (y) {
+          if (!y) return;
+          var est = host.estimate ? host.estimate(r.text, meal) : {};
+          rest("go_food_log", { method: "POST", prefer: "return=minimal", body: { account_id: me(), day: todayIso(), kind: "meal", at: at, title: meal, text: r.text, kcal: r.kcal || est.kcal || 0, protein: est.protein || null, carbs: est.carbs || null, fat: est.fat || null } })
+            .then(function () { root.remove(); toast("Eingetragen"); notifyChange(); }).catch(fail);
+        });
+      });
     });
   }
 
@@ -346,12 +412,29 @@
         balanceHtml(d) +
         '<div class="wr-days wr-days--all">' + (items.length ? items.map(function (x) { return x.h; }).join("") : '<p class="gfood__note">Noch nichts eingetragen. Iss, sprich es ein, fertig.</p>') + "</div>" +
         '<div class="gfood__btns"><button type="button" class="gfood__btn is-dark" data-gf-new="meal">Mahlzeit eintragen</button><button type="button" class="gfood__btn" data-gf-new="move">Bewegung eintragen</button>' +
-        (d.closed ? '<button type="button" class="gfood__btn is-wide" disabled>Tag abgeschlossen ✓</button>' : '<button type="button" class="gfood__btn is-wide" data-gf-close-day>Tag abschließen</button>') + "</div>" +
+        "</div>" +
+        (d.closed ? "" : '<div class="gfood__photo">' + (photoFor[iso] ? '<img src="' + esc(photoFor[iso].url) + '" alt="" />' : "") +
+          '<button type="button" class="gfood__btn" data-gf-photo>' + (photoFor[iso] ? "Anderes Foto" : "📷 Foto zum Tag") + "</button>" +
+          (photoFor[iso] ? '<button type="button" class="gfood__btn" data-gf-photo-del>Ohne Foto</button>' : "") + "</div>") +
+        '<div class="gfood__btns">' + (d.closed ? '<button type="button" class="gfood__btn is-wide" disabled>Tag abgeschlossen ✓</button>' : '<button type="button" class="gfood__btn is-wide is-dark" data-gf-close-day>Tag abschließen</button>') + "</div>" +
         '<p class="gfood__note">Alles hier ist privat. Erst mit „Tag abschließen“ geht eine Zusammenfassung an Dich und die Eingeladenen.</p>' +
         closeBtn(), function (e, root) {
         var t = e.target.closest ? e.target : null;
         if (!t) return;
         var reopen = function () { root.remove(); openDay(iso); notifyChange(); };
+        if (t.closest("[data-gf-photo-del]")) { if (photoFor[iso]) { try { URL.revokeObjectURL(photoFor[iso].url); } catch (eR) {} } delete photoFor[iso]; reopen(); return; }
+        if (t.closest("[data-gf-photo]")) {
+          var inp = document.createElement("input");
+          inp.type = "file"; inp.accept = "image/*";
+          inp.addEventListener("change", function () {
+            var f = inp.files && inp.files[0];
+            if (!f) return;
+            photoFor[iso] = { file: f, url: URL.createObjectURL(f) };
+            reopen();
+          });
+          inp.click();
+          return;
+        }
         var nb = t.closest("[data-gf-new]");
         if (nb) {
           var kind = nb.getAttribute("data-gf-new");
@@ -388,10 +471,18 @@
         }
         if (t.closest("[data-gf-close-day]")) {
           var sum = summaryText(d);
-          GoDialog.confirm("Tag abschließen und Zusammenfassung posten?", { body: sum + "\n\nGeht an Dich und alle, die mitmachen.", ok: "Abschließen", cancel: "Abbrechen" }).then(function (y) {
+          var ph = photoFor[iso];
+          loadPeers().then(function (peers) {
+            var to = peers.length ? "Geht an Dich und " + peers.map(function (p) { return p.name; }).join(", ") + "." : "Geht nur an Dich. Lade Freunde oder einen Coach ein, dann bekommen sie es auch.";
+            return GoDialog.confirm("Tag abschließen und Zusammenfassung posten?", { body: sum + "\n\n" + (ph ? "Mit Foto. " : "") + to, ok: "Abschließen", cancel: "Abbrechen" });
+          }).then(function (y) {
             if (!y) return;
-            rest("go_food_days?on_conflict=account_id,day", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { account_id: me(), day: iso } })
-              .then(function () { return postSummary(sum); })
+            var up = ph && global.GoExMedia && GoExMedia.uploadImage ? GoExMedia.uploadImage(ph.file, "posts").catch(function () { return ""; }) : Promise.resolve("");
+            up.then(function (url) {
+              return rest("go_food_days?on_conflict=account_id,day", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { account_id: me(), day: iso } })
+                .then(function () { return postSummary(sum, url); });
+            })
+              .then(function () { delete photoFor[iso]; })
               .then(function () { toast("Tag abgeschlossen, Zusammenfassung gepostet"); reopen(); }).catch(fail);
           });
         }
@@ -410,10 +501,11 @@
       "Trainiert: " + (moves.length ? moves.join(", ") : "nichts eingetragen") + "\n" +
       "Verbraucht " + fmt(d.burn) + " kcal · " + (diff > 0 ? "Überschuss " + fmt(diff) : "Defizit " + fmt(-diff)) + " kcal · " + goalLine(diff);
   }
-  function postSummary(text) {
+  function postSummary(text, mediaUrl) {
     return loadPeers().then(function (peers) {
-      return rest("go_aktuell_posts", { method: "POST", prefer: "return=minimal",
-        body: { author_id: me(), audience: "team", recipients: peers.map(function (p) { return p.id; }), body: String(text).slice(0, 2000) } });
+      var body = { author_id: me(), audience: "team", recipients: peers.map(function (p) { return p.id; }), body: String(text).slice(0, 2000) };
+      if (mediaUrl) { body.media_url = mediaUrl; body.media_kind = "img"; }
+      return rest("go_aktuell_posts", { method: "POST", prefer: "return=minimal", body: body });
     });
   }
   function pick(v) {
@@ -536,7 +628,7 @@
         html += '<p class="gfood-plus__stand"><b>Tag ' + Math.min(ch.day, ch.days) + " von " + ch.days + "</b>" + (end ? " · bis " + esc(end) : "") + "<br>" + esc(goal() ? "Ziel: Defizit " + fmt(goal()) + " kcal" : "Ziel: Gewicht halten") + " · Abend-Check um " + esc((settings && settings.bedtime) || "22:30") + " Uhr</p>" +
           '<div class="gfood-plus__grid"><button type="button" class="gfood__btn is-dark is-wide" data-gf-today>Heute</button>' +
           '<button type="button" class="gfood__btn" data-gf-week>Wochenplan</button><button type="button" class="gfood__btn" data-gf-goal>Ziel</button>' +
-          '<button type="button" class="gfood__btn is-wide" data-gf-bed>Bettgehzeit</button>' +
+          '<button type="button" class="gfood__btn" data-gf-recipes>Meine Rezepte</button><button type="button" class="gfood__btn" data-gf-bed>Bettgehzeit</button>' +
           '<button type="button" class="gfood__btn" data-gf-inv>Freunde einladen</button><button type="button" class="gfood__btn" data-gf-coach>Coach hinzufügen</button></div>';
         var others = buddies.filter(function (b) { return b.status !== "declined" && !(b.status === "pending" && String(b.member_id) === me()); });
         if (others.length) {
@@ -545,7 +637,7 @@
             return '<div class="gfood__peer"><b>' + esc(String((o && o.name) || "?").split(" ")[0]) + "</b><span>" + (b.role === "coach" ? "Coach · " : "") + (b.status === "accepted" ? "dabei" : "eingeladen") + "</span></div>";
           }).join("");
         }
-        html += '<p class="gfood__h">Deine Tage</p><div data-gf-days></div>';
+        html += '<p class="gfood__h">Deine 28 Tage</p><div data-gf-days></div>';
       }
       box.innerHTML = html;
       if (owned && ch && ch.start) paintDays(box.querySelector("[data-gf-days]"), ch);
@@ -556,6 +648,7 @@
       var t = e.target;
       if (t.closest("[data-gf-today]")) { openDay(todayIso()); return; }
       if (t.closest("[data-gf-week]")) { openWeek(); return; }
+      if (t.closest("[data-gf-recipes]")) { openRecipes(); return; }
       if (t.closest("[data-gf-inv]")) { inviteFriends(); return; }
       if (t.closest("[data-gf-coach]")) { addCoach(); return; }
       var dd = t.closest("[data-gf-day]");
@@ -592,19 +685,44 @@
   }
   function paintDays(box, ch) {
     if (!box) return;
-    var to = todayIso() < ch.end ? todayIso() : ch.end;
-    rest("go_food_log?account_id=eq." + encodeURIComponent(me()) + "&day=gte." + ch.start + "&day=lte." + to + "&select=day,kind,kcal").then(function (logs) {
-      return rest("go_food_days?account_id=eq." + encodeURIComponent(me()) + "&day=gte." + ch.start + "&select=day").then(function (closed) { return [logs || [], closed || []]; });
-    }).then(function (r) {
-      var sum = {}, cl = {};
-      r[0].forEach(function (l) { if (l.kind !== "move") sum[l.day] = (sum[l.day] || 0) + Number(l.kcal || 0); });
-      r[1].forEach(function (c) { cl[c.day] = 1; });
-      var out = [];
-      for (var d = to; d >= ch.start; d = addDays(d, -1)) {
-        out.push('<button type="button" class="gfood-plus__day" data-gf-day="' + d + '"><span>' + esc(dayLabel(d)) + "</span><span>" + (sum[d] ? fmt(sum[d]) + " kcal" : "–") + (cl[d] ? " · ✓" : "") + "</span></button>");
-        if (out.length > 28) break;
+    var today = todayIso();
+    var to = today < ch.end ? today : ch.end;
+    var id = encodeURIComponent(me());
+    Promise.all([
+      rest("go_food_log?account_id=eq." + id + "&day=gte." + ch.start + "&day=lte." + to + "&select=day,kind,kcal"),
+      rest("go_food_days?account_id=eq." + id + "&day=gte." + ch.start + "&select=day"),
+      eventsBetween(ch.start, to)
+    ]).then(function (r) {
+      var eat = {}, act = {}, cl = {};
+      (r[0] || []).forEach(function (l) {
+        var k = Number(l.kcal || 0);
+        if (l.kind === "move") act[l.day] = (act[l.day] || 0) + k; else eat[l.day] = (eat[l.day] || 0) + k;
+      });
+      (r[1] || []).forEach(function (c) { cl[c.day] = 1; });
+      (r[2] || []).forEach(function (e) {
+        var d = new Date(e.starts_at).toLocaleDateString("en-CA", { timeZone: "Europe/Berlin" });
+        act[d] = (act[d] || 0) + eventBurn(e);
+      });
+      var bmr = bmrNow(), g = goal();
+      var rows = [], n = 0, sE = 0, sB = 0, hit = 0;
+      for (var d = to, i = 0; d >= ch.start && i < 28; d = addDays(d, -1), i++) {
+        var has = !!eat[d];
+        var burn = bmr + (act[d] || 0);
+        var diff = (eat[d] || 0) - burn;
+        /* Durchschnitt: nur Tage mit Mahlzeiten; heute erst nach dem Abend-Check */
+        if (has && (d !== today || cl[d])) { n++; sE += eat[d]; sB += burn; if (-diff >= g) hit++; }
+        rows.push('<button type="button" class="gfood-plus__day" data-gf-day="' + d + '"><span>' + esc(dayLabel(d)) + (cl[d] ? " ✓" : "") + "</span>" +
+          "<small>" + (has ? fmt(eat[d]) + " / " + fmt(burn) : "–") + "</small>" +
+          "<em" + (has ? ' class="' + (-diff >= g ? "is-ok" : diff > 0 ? "is-over" : "") + '"' : "") + ">" + (has ? (diff > 0 ? "+" : "") + fmt(diff) : "") + "</em></button>");
       }
-      box.innerHTML = out.join("");
+      var avg = "";
+      if (n) {
+        var aE = sE / n, aB = sB / n, aD = aE - aB, total = sE - sB;
+        avg = '<div class="gfood__avg"><div class="gfood__bal"><div><b>' + fmt(aE) + "</b><span>Ø gegessen</span></div><div><b>" + fmt(aB) + "</b><span>Ø verbraucht</span></div>" +
+          "<div><b>" + (aD > 0 ? "+" : "") + fmt(aD) + "</b><span>Ø " + (aD > 0 ? "Überschuss" : "Defizit") + "</span></div></div>" +
+          "<p>" + n + (n === 1 ? " Tag" : " Tage") + " gezählt · im Ziel an " + hit + " · " + (total < 0 ? "Defizit gesamt " + fmt(-total) + " kcal" + (-total >= 700 ? " ≈ " + (Math.round(-total / 7000 * 10) / 10).toLocaleString("de-DE") + " kg" : "") : "Überschuss gesamt " + fmt(total) + " kcal") + "</p></div>";
+      }
+      box.innerHTML = avg + '<p class="gfood__note" style="margin:0 0 4px;text-align:left">gegessen / verbraucht · Bilanz in kcal</p>' + rows.join("");
     }).catch(function () { box.innerHTML = '<p class="gfood__note">Dafür muss go-food-challenge.sql in Supabase laufen.</p>'; });
   }
 
@@ -628,6 +746,7 @@
     mountPlus: mountPlus,
     cardInfo: cardInfo,
     inviteFriends: inviteFriends,
-    addCoach: addCoach
+    addCoach: addCoach,
+    openRecipes: openRecipes
   };
 })(window);
