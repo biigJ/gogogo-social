@@ -19,6 +19,7 @@
     kraft_tracking: "/assets/gogogo/Jelena-Pullups-1600.webp",
     uebungen: "/assets/gogogo/gogogo-upperbody-Video-Poster-1600.webp",
     stress: "/assets/gogogo/gogogo-mobility-Video-Poster-1600.webp",
+    inspiration: "/assets/gogogo/Jelena-smile-1600.webp",
     orte: "https://agpysewcsakdpmpftndp.supabase.co/storage/v1/object/public/go-covers/places/69f5f314-c03e-4e90-aa18-64b65303bcb9.jpg"
   };
 
@@ -420,6 +421,14 @@
       price: "gratis",
       description:
         "Kopf voll vor dem Training? Ist Stressabbau aktiv, erscheint vor jedem Start ein gelber Zettel: „Mental Deload hier:“. Schreib auf, was Dich gerade beschäftigt, und tipp „Merken für später“. Dann geht es direkt ins Workout. Der Zettel steckt solange oben hinter Deinem Event. Nach dem Workout schaut er dort mit „Dein Mental Upload vorm Workout.“ hervor: antippen, nachlesen, „Alles klar“. Deine Notizen bleiben nur auf Deinem Gerät."
+    },
+    {
+      key: "inspiration",
+      type: "inspiration",
+      title: "Inspiration",
+      price: "gratis",
+      description:
+        "Menschen aus der Community, erzählt wie in einem Magazin. In rund 30 Sekunden Film: ein kurzes Interview, ein Blick in den Alltag und ein bis drei Szenen aus dem Training. Dazu Fotos und ein Text über Ziel, Trainingskonzept, Lifestyle und Geschichte."
     },
     {
       key: "orte",

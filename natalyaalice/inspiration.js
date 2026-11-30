@@ -1,0 +1,335 @@
+/* inspiration.js — Plus → Inspiration: Porträts von Menschen aus der Community, im Ton eines Design- und Lifestyle-Magazins
+ *
+ *   GoInspiration.init({ rest, me, isAdmin, storage: { url, key }, openProfile, toast })
+ *   GoInspiration.mount(el)          Liste der Beiträge (Admins: auch Entwürfe, „Neuer Beitrag“)
+ *   GoInspiration.open(id)           einen Beitrag öffnen
+ *   GoInspiration.forAccount(id)     Promise<Beitrag|null> zu einem Profil (für später: Film in der Freundessuche)
+ *
+ * Daten: go_inspiration (go-inspiration.sql). Fotos und Film im öffentlichen Speicher go-inspiration.
+ * Film ≈ 30 s: Mini-Interview, Alltag, 1 bis 3 Trainingssequenzen (film_parts = Regie-Notizen fürs Team).
+ */
+(function (global) {
+  "use strict";
+
+  var host = null;
+  var rows = null;
+  var FACTS = [
+    ["ziel", "Ziel"],
+    ["besonderheit", "Besonderheit"],
+    ["voraussetzungen", "Voraussetzungen"],
+    ["trainingskonzept", "Trainingskonzept"],
+    ["lifestyle", "Lifestyle"],
+    ["geschichte", "Geschichte"]
+  ];
+  var CSS =
+    ".gin-intro{margin:0 0 22px;font:400 16px/1.55 Inter,system-ui,sans-serif;opacity:.8}" +
+    ".gin-new{display:block;width:100%;min-height:46px;margin:0 0 22px;border:1.6px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:600 15px/1 Inter,system-ui,sans-serif;cursor:pointer}" +
+    ".gin-list{display:flex;flex-direction:column;gap:34px;padding:0 0 30px}" +
+    ".gin-card{display:block;width:100%;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer}" +
+    ".gin-card__img{position:relative;width:100%;aspect-ratio:4/5;overflow:hidden;background:rgba(127,127,127,.15)}" +
+    ".gin-card__img img{display:block;width:100%;height:100%;object-fit:cover}" +
+    ".gin-card__film{position:absolute;left:14px;bottom:14px;padding:6px 10px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font:600 12px/1 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase}" +
+    ".gin-card__draft{position:absolute;right:14px;top:14px;padding:6px 10px;border-radius:999px;background:#FFE680;color:#3B2F00;font:700 12px/1 Inter,system-ui,sans-serif}" +
+    ".gin-kicker{display:block;margin:14px 0 4px;font:600 12px/1.3 Inter,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;opacity:.6}" +
+    ".gin-card h3{margin:0;font:600 28px/1.15 'Playfair Display',Georgia,serif}" +
+    ".gin-card p{margin:8px 0 0;font:400 15px/1.5 Inter,system-ui,sans-serif;opacity:.8}" +
+    ".gin-empty{margin:10px 0 30px;font:400 15px/1.5 Inter,system-ui,sans-serif;opacity:.7}" +
+    /* Beitrag: Vollbild */
+    ".gin-page{position:fixed;inset:0;z-index:10040;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#F6F3EC;color:#1E1A15}" +
+    ".gin-page__bar{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;background:linear-gradient(#F6F3EC 70%,rgba(246,243,236,0))}" +
+    ".gin-page__bar button{min-height:38px;padding:0 16px;border:1.4px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:600 14px/1 Inter,system-ui,sans-serif;cursor:pointer}" +
+    ".gin-hero{width:100%;aspect-ratio:9/16;max-height:78vh;background:#000;display:block;object-fit:cover}" +
+    ".gin-heroimg{width:100%;aspect-ratio:4/5;object-fit:cover;display:block}" +
+    ".gin-body{max-width:620px;margin:0 auto;padding:26px 22px calc(60px + env(safe-area-inset-bottom,0px))}" +
+    ".gin-body h1{margin:4px 0 14px;font:600 38px/1.08 'Playfair Display',Georgia,serif}" +
+    ".gin-lead{margin:0 0 26px;font:500 19px/1.5 'Playfair Display',Georgia,serif}" +
+    ".gin-text{margin:0 0 30px;font:400 17px/1.7 Inter,system-ui,sans-serif;white-space:pre-wrap}" +
+    ".gin-facts{margin:0 0 32px;border-top:1px solid rgba(30,26,21,.2)}" +
+    ".gin-fact{display:grid;grid-template-columns:132px 1fr;gap:14px;padding:14px 0;border-bottom:1px solid rgba(30,26,21,.2)}" +
+    ".gin-fact dt{font:600 12px/1.5 Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;opacity:.6}" +
+    ".gin-fact dd{margin:0;font:400 15px/1.55 Inter,system-ui,sans-serif;white-space:pre-wrap}" +
+    ".gin-photos{display:flex;flex-direction:column;gap:14px;margin:0 -22px 30px}" +
+    ".gin-photos img{display:block;width:100%;object-fit:cover}" +
+    ".gin-profile{display:block;width:100%;min-height:48px;border:0;border-radius:999px;background:#1E1A15;color:#F6F3EC;font:600 15px/1 Inter,system-ui,sans-serif;cursor:pointer}" +
+    /* Editor */
+    ".gin-ed label{display:block;margin:0 0 14px;font:600 13px/1.3 Inter,system-ui,sans-serif}" +
+    ".gin-ed input[type=text],.gin-ed textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px 12px;border:1px solid rgba(30,26,21,.35);border-radius:10px;background:#fff;color:#1E1A15;font:400 15px/1.45 Inter,system-ui,sans-serif}" +
+    ".gin-ed textarea{min-height:84px;resize:vertical}" +
+    ".gin-ed h2{margin:26px 0 8px;font:600 22px/1.2 'Playfair Display',Georgia,serif}" +
+    ".gin-ed .gin-hint{margin:-4px 0 12px;font:400 13px/1.45 Inter,system-ui,sans-serif;opacity:.65}" +
+    ".gin-ed .gin-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 14px}" +
+    ".gin-ed .gin-thumb{position:relative;width:84px;height:104px;overflow:hidden;border-radius:8px;background:#ddd}" +
+    ".gin-ed .gin-thumb img{width:100%;height:100%;object-fit:cover}" +
+    ".gin-ed .gin-thumb button{position:absolute;right:4px;top:4px;width:26px;height:26px;border:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;cursor:pointer}" +
+    ".gin-ed .gin-btn{min-height:40px;padding:0 16px;border:1.4px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:600 14px/1 Inter,system-ui,sans-serif;cursor:pointer}" +
+    ".gin-ed .gin-btn.is-dark{background:#1E1A15;color:#F6F3EC;border-color:#1E1A15}" +
+    ".gin-ed .gin-check{display:flex;gap:10px;align-items:center;font-weight:500}" +
+    ".gin-ed video{width:100%;max-height:50vh;background:#000;border-radius:8px}";
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function ensureCss() {
+    if (document.getElementById("gin-css")) return;
+    var st = document.createElement("style");
+    st.id = "gin-css";
+    st.textContent = CSS;
+    document.head.appendChild(st);
+  }
+  function isAdmin() { return !!(host && host.isAdmin && host.isAdmin()); }
+  function cover(r) { return (r.photos && r.photos[0]) || r.film_poster || ""; }
+  function missing(err) { return /go_inspiration|relation|schema cache|PGRST20/i.test(String((err && err.message) || "")); }
+
+  function load() {
+    return host.rest("go_inspiration?select=*&order=sort.asc,created_at.desc&limit=200").then(function (r) {
+      rows = r || [];
+      return rows;
+    });
+  }
+
+  function mount(el) {
+    if (!host || !el) return;
+    ensureCss();
+    el.innerHTML = '<p class="gin-intro">Menschen aus der Community, erzählt wie in einem Magazin. In rund 30 Sekunden Film: ein kurzes Interview, ein Blick in den Alltag und ein bis drei Szenen aus dem Training. Dazu Fotos und ein Text über Ziel, Trainingskonzept, Lifestyle und Geschichte. So siehst Du, wie andere Sport in ihr Leben bauen.</p>' +
+      (isAdmin() ? '<button type="button" class="gin-new" data-gin-new>Neuer Beitrag</button>' : "") +
+      '<div class="gin-list"><p class="gin-empty">Lädt …</p></div>';
+    var list = el.querySelector(".gin-list");
+    el.onclick = function (e) {
+      var t = e.target.closest && e.target.closest("[data-gin-open],[data-gin-new]");
+      if (!t) return;
+      if (t.hasAttribute("data-gin-new")) { edit(null, function () { mount(el); }); return; }
+      var r = (rows || []).filter(function (x) { return String(x.id) === t.getAttribute("data-gin-open"); })[0];
+      if (r) openPage(r, function () { mount(el); });
+    };
+    load().then(function (list0) {
+      if (!list0.length) {
+        list.innerHTML = '<p class="gin-empty">' + (isAdmin() ? "Noch keine Beiträge. Leg den ersten über „Neuer Beitrag“ an." : "Die ersten Porträts kommen bald.") + "</p>";
+        return;
+      }
+      list.innerHTML = list0.map(function (r) {
+        var img = cover(r);
+        return '<button type="button" class="gin-card" data-gin-open="' + esc(r.id) + '">' +
+          '<div class="gin-card__img">' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy" />' : "") +
+          (r.film_url ? '<span class="gin-card__film">Film · ' + esc(r.film_sec || 30) + " s</span>" : "") +
+          (r.published ? "" : '<span class="gin-card__draft">Entwurf</span>') + "</div>" +
+          '<span class="gin-kicker">' + esc(r.ziel || "Inspiration") + "</span>" +
+          "<h3>" + esc(r.headline || r.name) + "</h3>" +
+          (r.headline ? "<p>" + esc(r.name) + (r.besonderheit ? " · " + esc(r.besonderheit) : "") + "</p>" : (r.besonderheit ? "<p>" + esc(r.besonderheit) + "</p>" : "")) +
+          "</button>";
+      }).join("");
+    }).catch(function (err) {
+      list.innerHTML = '<p class="gin-empty">' + (missing(err) ? "Inspiration braucht go-inspiration.sql in Supabase." : "Laden ging gerade nicht.") + "</p>";
+    });
+  }
+
+  function openPage(r, onChange) {
+    ensureCss();
+    var page = document.createElement("div");
+    page.className = "gin-page";
+    var photos = (r.photos || []).filter(Boolean);
+    var hero = r.film_url
+      ? '<video class="gin-hero" src="' + esc(r.film_url) + '" ' + (cover(r) ? 'poster="' + esc(cover(r)) + '" ' : "") + 'playsinline controls preload="metadata"></video>'
+      : (cover(r) ? '<img class="gin-heroimg" src="' + esc(cover(r)) + '" alt="" />' : "");
+    var facts = FACTS.filter(function (f) { return String(r[f[0]] || "").trim(); }).map(function (f) {
+      return '<div class="gin-fact"><dt>' + f[1] + "</dt><dd>" + esc(r[f[0]]) + "</dd></div>";
+    }).join("");
+    page.innerHTML = '<div class="gin-page__bar"><button type="button" data-gin-close>Schließen</button>' +
+      (isAdmin() ? '<button type="button" data-gin-edit>Bearbeiten</button>' : "") + "</div>" + hero +
+      '<article class="gin-body"><span class="gin-kicker">' + esc(r.ziel || "Inspiration") + "</span>" +
+      "<h1>" + esc(r.headline || r.name) + "</h1>" +
+      (r.headline ? '<p class="gin-lead">' + esc(r.name) + "</p>" : "") +
+      (r.editorial ? '<p class="gin-text">' + esc(r.editorial) + "</p>" : "") +
+      (facts ? '<dl class="gin-facts">' + facts + "</dl>" : "") +
+      (photos.length > (r.film_url ? 0 : 1) ? '<div class="gin-photos">' + photos.slice(r.film_url ? 0 : 1).map(function (p) { return '<img src="' + esc(p) + '" alt="" loading="lazy" />'; }).join("") + "</div>" : "") +
+      (r.account_id && host.openProfile ? '<button type="button" class="gin-profile" data-gin-profile>Profil von ' + esc(String(r.name || "").split(" ")[0]) + " ansehen</button>" : "") +
+      "</article>";
+    document.body.appendChild(page);
+    page.addEventListener("click", function (e) {
+      var t = e.target.closest && e.target.closest("[data-gin-close],[data-gin-edit],[data-gin-profile]");
+      if (!t) return;
+      if (t.hasAttribute("data-gin-close")) { page.remove(); return; }
+      if (t.hasAttribute("data-gin-edit")) { page.remove(); edit(r, onChange); return; }
+      if (t.hasAttribute("data-gin-profile")) { page.remove(); host.openProfile({ id: r.account_id, name: r.name }); }
+    });
+  }
+
+  /* Upload in den Speicher go-inspiration: Fotos verkleinert (JPEG), Filme wie aufgenommen */
+  function shrink(file, maxSide) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      var src = URL.createObjectURL(file);
+      img.onload = function () {
+        var k = Math.min(1, maxSide / Math.max(img.width, img.height));
+        var cv = document.createElement("canvas");
+        cv.width = Math.round(img.width * k);
+        cv.height = Math.round(img.height * k);
+        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(src);
+        cv.toBlob(function (b) { if (b) resolve(b); else reject(new Error("Bild nicht lesbar")); }, "image/jpeg", 0.86);
+      };
+      img.onerror = function () { URL.revokeObjectURL(src); reject(new Error("Bild nicht lesbar")); };
+      img.src = src;
+    });
+  }
+  function upload(file, kind) {
+    var st = host.storage;
+    if (!st || !file) return Promise.reject(new Error("Upload nicht verfügbar"));
+    var video = kind === "film";
+    var ext = video ? (/quicktime/.test(file.type) ? "mov" : /webm/.test(file.type) ? "webm" : "mp4") : "jpg";
+    var path = (video ? "films/" : "photos/") + (host.me() || "x") + "-" + Date.now() + "." + ext;
+    var body = video ? Promise.resolve(file) : shrink(file, 1800);
+    return body.then(function (b) {
+      return fetch(st.url + "/storage/v1/object/go-inspiration/" + path, {
+        method: "POST",
+        headers: { apikey: st.key, Authorization: "Bearer " + st.key, "Content-Type": video ? (file.type || "video/mp4") : "image/jpeg", "x-upsert": "true" },
+        body: b
+      });
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (t) { throw new Error(/Bucket not found/i.test(t) ? "Speicher fehlt: go-inspiration.sql ausführen" : /size|large/i.test(t) ? "Datei zu groß (max. 100 MB)" : "Upload ging nicht"); });
+      return st.url + "/storage/v1/object/public/go-inspiration/" + path;
+    });
+  }
+
+  function edit(r, onChange) {
+    if (!isAdmin()) return;
+    ensureCss();
+    var d = Object.assign({ name: "", headline: "", photos: [], film_parts: {}, published: false, film_sec: 30, sort: 0 }, r || {});
+    var parts = Object.assign({ interview: "", alltag: "", training: ["", "", ""] }, d.film_parts || {});
+    while ((parts.training || []).length < 3) parts.training.push("");
+    var page = document.createElement("div");
+    page.className = "gin-page";
+    function field(k, label, area, hint) {
+      return "<label>" + label + (area ? '<textarea data-f="' + k + '">' + esc(d[k] || "") + "</textarea>" : '<input type="text" data-f="' + k + '" value="' + esc(d[k] || "") + '" />') + "</label>" +
+        (hint ? '<p class="gin-hint">' + hint + "</p>" : "");
+    }
+    function paint() {
+      page.innerHTML = '<div class="gin-page__bar"><button type="button" data-ge="cancel">Abbrechen</button><button type="button" data-ge="save">Speichern</button></div>' +
+        '<div class="gin-body gin-ed"><h1>' + (r ? "Beitrag bearbeiten" : "Neuer Beitrag") + "</h1>" +
+        "<h2>Person</h2>" +
+        field("name", "Name") +
+        '<label>Profil verknüpfen<input type="text" data-acc-q placeholder="Vorname oder Nickname suchen" /></label>' +
+        '<p class="gin-hint" data-acc-cur>' + (d.account_id ? "Verknüpft: " + esc(d._accName || d.name || d.account_id) + ' · <a href="#" data-ge="unlink">lösen</a>' : "Noch nicht verknüpft. Dann kann der Film später auch in der Freundessuche laufen.") + "</p>" +
+        '<div class="gin-row" data-acc-res></div>' +
+        "<h2>Steckbrief</h2>" +
+        field("ziel", "Ziel", true) + field("besonderheit", "Besonderheit", true) + field("voraussetzungen", "Voraussetzungen", true) +
+        field("trainingskonzept", "Trainingskonzept", true) + field("lifestyle", "Lifestyle", true) + field("geschichte", "Geschichte", true) +
+        "<h2>Editorial</h2>" +
+        field("headline", "Überschrift", false, "Eine Zeile, die neugierig macht. Ohne Überschrift steht der Name oben.") +
+        field("editorial", "Text", true, "Erzählt in der dritten Person, ruhig und genau: wer, warum, wie der Alltag aussieht, was das Training verändert hat.") +
+        "<h2>Fotos (1 bis 3)</h2>" +
+        '<div class="gin-row">' + d.photos.map(function (p, i) { return '<div class="gin-thumb"><img src="' + esc(p) + '" alt="" /><button type="button" data-ge="rmphoto" data-i="' + i + '" aria-label="Foto entfernen">×</button></div>'; }).join("") +
+        (d.photos.length < 3 ? '<label class="gin-btn" style="display:inline-flex;align-items:center;margin:0">Foto hinzufügen<input type="file" accept="image/*" data-ge-photo hidden /></label>' : "") + "</div>" +
+        "<h2>Film (rund 30 Sekunden)</h2>" +
+        (d.film_url ? '<video src="' + esc(d.film_url) + '" playsinline controls preload="metadata"></video><div class="gin-row" style="margin-top:10px"><button type="button" class="gin-btn" data-ge="rmfilm">Film entfernen</button></div>' : "") +
+        '<div class="gin-row"><label class="gin-btn" style="display:inline-flex;align-items:center;margin:0">' + (d.film_url ? "Film ersetzen" : "Film hochladen") + '<input type="file" accept="video/*" data-ge-film hidden /></label></div>' +
+        '<p class="gin-hint">Aufbau: Mini-Interview, Alltag, 1 bis 3 Trainingssequenzen. Notizen fürs Team, erscheinen nicht im Beitrag.</p>' +
+        '<label>Mini-Interview<textarea data-p="interview">' + esc(parts.interview) + "</textarea></label>" +
+        '<label>Alltag<textarea data-p="alltag">' + esc(parts.alltag) + "</textarea></label>" +
+        parts.training.slice(0, 3).map(function (t, i) { return "<label>Trainingssequenz " + (i + 1) + '<textarea data-pt="' + i + '">' + esc(t) + "</textarea></label>"; }).join("") +
+        "<h2>Veröffentlichen</h2>" +
+        '<label class="gin-check"><input type="checkbox" data-ge-pub' + (d.published ? " checked" : "") + " /> Für alle sichtbar</label>" +
+        field("sort", "Reihenfolge (kleine Zahl steht oben)") +
+        (r ? '<div class="gin-row" style="margin-top:30px"><button type="button" class="gin-btn" data-ge="delete">Beitrag löschen</button></div>' : "") +
+        "</div>";
+    }
+    function collect() {
+      [].forEach.call(page.querySelectorAll("[data-f]"), function (x) { d[x.getAttribute("data-f")] = x.value; });
+      [].forEach.call(page.querySelectorAll("[data-p]"), function (x) { parts[x.getAttribute("data-p")] = x.value; });
+      [].forEach.call(page.querySelectorAll("[data-pt]"), function (x) { parts.training[+x.getAttribute("data-pt")] = x.value; });
+      var pub = page.querySelector("[data-ge-pub]");
+      d.published = !!(pub && pub.checked);
+    }
+    paint();
+    document.body.appendChild(page);
+    var accTimer = 0;
+    page.addEventListener("input", function (e) {
+      if (!e.target.hasAttribute("data-acc-q")) return;
+      var q = String(e.target.value || "").trim();
+      clearTimeout(accTimer);
+      var res = page.querySelector("[data-acc-res]");
+      if (q.length < 2) { res.innerHTML = ""; return; }
+      accTimer = setTimeout(function () {
+        var like = encodeURIComponent("*" + q.replace(/[*,()]/g, "") + "*");
+        host.rest("go_accounts?or=(name.ilike." + like + ",nickname.ilike." + like + ")&deleted_at=is.null&select=id,name,nickname&limit=8").then(function (list) {
+          res.innerHTML = (list || []).map(function (a) {
+            return '<button type="button" class="gin-btn" data-ge="link" data-id="' + esc(a.id) + '" data-name="' + esc(a.name || a.nickname || "") + '">' + esc(a.name || "?") + (a.nickname ? " @" + esc(a.nickname) : "") + "</button>";
+          }).join("") || '<p class="gin-hint">Niemand gefunden.</p>';
+        }).catch(function () {});
+      }, 250);
+    });
+    page.addEventListener("change", function (e) {
+      var t = e.target;
+      if (!t.hasAttribute("data-ge-photo") && !t.hasAttribute("data-ge-film")) return;
+      var f = t.files && t.files[0];
+      if (!f) return;
+      collect();
+      var film = t.hasAttribute("data-ge-film");
+      if (host.toast) host.toast(film ? "Film wird hochgeladen …" : "Foto wird hochgeladen …");
+      upload(f, film ? "film" : "photo").then(function (url) {
+        if (film) d.film_url = url; else d.photos = d.photos.concat([url]).slice(0, 3);
+        paint();
+      }).catch(function (err) { GoDialog.alert(String((err && err.message) || "Upload ging nicht")); });
+    });
+    page.addEventListener("click", function (e) {
+      var t = e.target.closest && e.target.closest("[data-ge]");
+      if (!t) return;
+      e.preventDefault();
+      var a = t.getAttribute("data-ge");
+      if (a === "cancel") { page.remove(); return; }
+      collect();
+      if (a === "link") { d.account_id = t.getAttribute("data-id"); d._accName = t.getAttribute("data-name"); if (!d.name) d.name = d._accName; paint(); return; }
+      if (a === "unlink") { d.account_id = null; paint(); return; }
+      if (a === "rmphoto") { d.photos = d.photos.filter(function (_, i) { return i !== +t.getAttribute("data-i"); }); paint(); return; }
+      if (a === "rmfilm") { d.film_url = null; paint(); return; }
+      if (a === "delete") {
+        GoDialog.confirm("Beitrag über " + (d.name || "diese Person") + " löschen?", { ok: "Löschen", cancel: "Abbrechen" }).then(function (yes) {
+          if (!yes) return;
+          host.rest("go_inspiration?id=eq." + encodeURIComponent(r.id), { method: "DELETE", prefer: "return=minimal" })
+            .then(function () { page.remove(); if (onChange) onChange(); })
+            .catch(function () { GoDialog.alert("Löschen ging nicht."); });
+        });
+        return;
+      }
+      if (a === "save") {
+        if (!String(d.name || "").trim()) { GoDialog.alert("Bitte einen Namen eintragen."); return; }
+        var body = {
+          account_id: d.account_id || null, name: String(d.name).trim(), headline: d.headline || null,
+          ziel: d.ziel || null, besonderheit: d.besonderheit || null, voraussetzungen: d.voraussetzungen || null,
+          trainingskonzept: d.trainingskonzept || null, lifestyle: d.lifestyle || null, geschichte: d.geschichte || null,
+          editorial: d.editorial || null, photos: d.photos.slice(0, 3), film_url: d.film_url || null,
+          film_parts: { interview: parts.interview || "", alltag: parts.alltag || "", training: parts.training.filter(function (x) { return String(x || "").trim(); }) },
+          published: !!d.published, sort: parseInt(d.sort, 10) || 0, updated_at: new Date().toISOString()
+        };
+        var ask = d.published && !(r && r.published)
+          ? GoDialog.confirm("Beitrag für alle veröffentlichen?", { ok: "Veröffentlichen", cancel: "Abbrechen" })
+          : Promise.resolve(true);
+        ask.then(function (yes) {
+          if (!yes) return;
+          var req = r
+            ? host.rest("go_inspiration?id=eq." + encodeURIComponent(r.id), { method: "PATCH", prefer: "return=minimal", body: body })
+            : host.rest("go_inspiration", { method: "POST", prefer: "return=minimal", body: Object.assign({ created_by: host.me() || null }, body) });
+          req.then(function () { page.remove(); if (host.toast) host.toast("Gespeichert"); if (onChange) onChange(); })
+            .catch(function (err) { GoDialog.alert(missing(err) ? "Speichern geht erst mit go-inspiration.sql in Supabase." : "Speichern ging nicht."); });
+        });
+      }
+    });
+  }
+
+  function forAccount(id) {
+    if (!host || !id) return Promise.resolve(null);
+    return host.rest("go_inspiration?account_id=eq." + encodeURIComponent(id) + "&published=is.true&select=*&limit=1")
+      .then(function (r) { return (r && r[0]) || null; }).catch(function () { return null; });
+  }
+
+  global.GoInspiration = {
+    init: function (h) { host = h; ensureCss(); },
+    mount: mount,
+    open: function (id) {
+      var r = (rows || []).filter(function (x) { return String(x.id) === String(id); })[0];
+      if (r) openPage(r); else host.rest("go_inspiration?id=eq." + encodeURIComponent(id) + "&select=*").then(function (x) { if (x && x[0]) openPage(x[0]); });
+    },
+    forAccount: forAccount
+  };
+})(window);
