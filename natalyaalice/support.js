@@ -404,7 +404,7 @@
       title: "Ernährung",
       price: "gratis",
       description:
-        "Mach mit uns vier Wochen lang täglich einen Ernährungs Checkin. Protokolliere Mahlzeiten per Spracherkennung. Jeden Tag mit Erinnerung und zwei- bis dreimal pro Woche Feedback, direkt und menschlich."
+        "Nutz den täglichen Feed, um Deine Nahrungsaufnahme gegenüber Deiner Aktivität aufzuwiegen. Ganz simpel, ohne viel Technik, fast alles ist schon da. Du trägst nur abends Deine Bewegung ein und sprichst Deine Mahlzeiten per Spracherkennung ein. Lade einen oder mehrere Freunde ein oder buche einen Trainer dafür."
     },
     {
       key: "uebungen",
@@ -589,7 +589,20 @@
     return "gogogo_kraft_tracking_v3_" + (me() || "");
   }
 
+  /* Ernährung = Challenge über 4 Wochen ab Start (meta.start, meta.days). Danach gilt sie als beendet und lässt sich neu starten. */
+  function challengeInfo(type) {
+    var o = activeOrderFor(type || "ernaehrung");
+    if (!o) return null;
+    var start = String((o.meta && o.meta.start) || o.created_at || "").slice(0, 10);
+    var days = Number((o.meta && o.meta.days) || 28) || 28;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return { day: 1, days: days, start: "", end: "", over: false };
+    var t0 = Date.parse(start + "T12:00:00Z"), t1 = Date.parse(todayIso() + "T12:00:00Z");
+    var day = Math.floor((t1 - t0) / 864e5) + 1;
+    var end = new Date(t0 + (days - 1) * 864e5).toISOString().slice(0, 10);
+    return { day: Math.max(1, day), days: days, start: start, end: end, over: day > days };
+  }
   function offerOwned(type) {
+    if (type === "ernaehrung") { var ci = challengeInfo("ernaehrung"); return !!ci && !ci.over; }
     if (type === "zirkel" && global.FFC && FFC.user && FFC.user()) return true;
     /* Videos: gratis, aber erst nach „Aktivieren“ (je Konto auf diesem Gerät) */
     if (type === "uebungen") {
@@ -1014,6 +1027,7 @@
       });
     },
     offerOwned: offerOwned,
+    challengeInfo: challengeInfo,
     paypalDonateUrl: function () { return PAYPAL_DONATE_URL; },
     joschaWa: function () { return JOSCHA_WA; }
   };

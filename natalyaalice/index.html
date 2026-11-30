@@ -5997,6 +5997,9 @@
     #go-rail-nav .rail-nav__gear svg { width: 24px; height: 24px; }
     #go-rail-nav .rail-nav__next { grid-column: 3; grid-row: 1; }
     .go-ndays { margin: 16px 0 0; text-align: left; }
+    .go-nchallenge { margin: 4px 0 12px; text-align: center; font: 400 15px/1.4 Inter, system-ui, sans-serif; }
+    .go-nchallenge__duo { display: flex; gap: 10px; margin-top: 10px; }
+    .go-nchallenge__duo > .go-slide__cta:not(#_) { flex: 1 1 0; width: auto; margin: 0; background: transparent; color: inherit; border: 1.5px solid currentColor; }
     .go-nday { border-top: 1px solid rgba(42,33,24,.14); }
     .go-nday:last-child { border-bottom: 1px solid rgba(42,33,24,.14); }
     .go-nday summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 13px 2px; cursor: pointer; font-weight: 600; }
@@ -8425,8 +8428,8 @@
   <div class="sand-modal" id="nutrition-book-modal" hidden>
     <div class="sand-card" role="dialog" aria-modal="true" aria-labelledby="nutrition-book-title">
       <h2 class="ask" id="nutrition-book-title">Ernährung</h2>
-      <p class="team-msg">Mach mit uns vier Wochen lang täglich einen Ernährungs Checkin. Protokolliere Mahlzeiten per Spracherkennung. Jeden Tag mit Erinnerung und zwei- bis dreimal pro Woche Feedback, direkt und menschlich. Gratis und sofort aktiv.</p>
-      <button type="button" id="nutrition-book-pay">Aktivieren</button>
+      <p class="team-msg">Nutz den täglichen Feed, um Deine Nahrungsaufnahme gegenüber Deiner Aktivität aufzuwiegen. Ganz simpel, ohne viel Technik, fast alles ist schon da. Du trägst nur abends Deine Bewegung ein und sprichst Deine Mahlzeiten per Spracherkennung ein. Lade einen oder mehrere Freunde ein oder buche einen Trainer dafür. Gratis und sofort aktiv.</p>
+      <button type="button" id="nutrition-book-pay">Starte 4 Wochen</button>
       <button type="button" class="sand-quiet" id="nutrition-book-track">Tracking öffnen</button>
       <button type="button" class="sand-quiet" id="nutrition-book-cancel">Abbrechen</button>
     </div>
@@ -9233,7 +9236,7 @@
   <script src="/natalyaalice/friend-browse.js?v=gfb-6"></script>
   <script src="/natalyaalice/go-dialog.js?v=dlg-36"></script>
   <script src="/natalyaalice/go-usage.js?v=gus-5"></script>
-  <script src="/natalyaalice/go-messages.js?v=msg-45"></script>
+  <script src="/natalyaalice/go-messages.js?v=msg-46"></script>
   <script src="/natalyaalice/go-onboarding.js?v=gob-5"></script>
   <script src="/natalyaalice/go-zirkel-setup.js?v=gz-5"></script>
   <script src="/natalyaalice/ausdauer-timer.js?v=gtm-4"></script>
@@ -9242,7 +9245,7 @@
   <script src="/natalyaalice/go-chat.js?v=gch-7"></script>
   <script src="/natalyaalice/place-picker.js?v=pp-4"></script>
   <script src="/natalyaalice/woche-reels.js?v=woche-138"></script>
-  <script src="/natalyaalice/support.js?v=support-41"></script>
+  <script src="/natalyaalice/support.js?v=support-42"></script>
   <script src="/natalyaalice/pt-calendar.js?v=gpt-4"></script>
   <script src="/natalyaalice/coach-group.js?v=gcg-8"></script>
   <script>
@@ -21454,12 +21457,18 @@
       /* Plus-Punkt aktivieren: immer erst die Bestätigung mittig, danach direkt nutzbar (Seite bzw. Karte öffnet sich) */
       function plusActivate(key, title, btn) {
         if (!window.GoDialog || !window.GoSupport || !GoSupport.bookOffer) return;
-        GoDialog.confirm("Möchtest Du " + (title || "diesen Plus-Punkt") + " aktivieren?", {
-          body: "Im nächsten Schritt kannst Du die Funktion sofort nutzen.", ok: "Aktivieren", cancel: "Abbrechen"
+        /* Ernährung: Challenge über 4 Wochen; eine abgelaufene wird erst beendet, dann neu gestartet (Start = heute) */
+        var isFood = key === "ernaehrung";
+        var endTxt = new Date(Date.now() + 27 * 864e5).toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "numeric" });
+        GoDialog.confirm(isFood ? "4 Wochen Ernährung starten?" : "Möchtest Du " + (title || "diesen Plus-Punkt") + " aktivieren?", {
+          body: isFood ? "Ab heute bis " + endTxt + ": abends Bewegung eintragen und Mahlzeiten einsprechen. Jeden Tag steht eine Karte in Aktuell." : "Im nächsten Schritt kannst Du die Funktion sofort nutzen.",
+          ok: isFood ? "Starten" : "Aktivieren", cancel: "Abbrechen"
         }).then(function (yes) {
           if (!yes) return;
           if (btn) btn.disabled = true;
-          Promise.resolve(GoSupport.bookOffer(key, { silent: true })).then(function (order) {
+          var old = isFood && GoSupport.challengeInfo ? GoSupport.challengeInfo("ernaehrung") : null;
+          var prep = old && old.over && GoSupport.cancelOffer ? Promise.resolve(GoSupport.cancelOffer("ernaehrung")).catch(function () {}) : Promise.resolve();
+          prep.then(function () { return GoSupport.bookOffer(key, { silent: true }); }).then(function (order) {
             paintGoRail(true);
             if (typeof renderProfil === "function") renderProfil();
             if (window.HeuteAccountability && HeuteAccountability.refresh) HeuteAccountability.refresh();
@@ -21539,7 +21548,7 @@
                   key: "ernaehrung",
                   type: "ernaehrung",
                   title: "Ernährung",
-                  description: "Mach mit uns vier Wochen lang täglich einen Ernährungs Checkin. Protokolliere Mahlzeiten per Spracherkennung. Jeden Tag mit Erinnerung und zwei- bis dreimal pro Woche Feedback, direkt und menschlich."
+                  description: "Nutz den täglichen Feed, um Deine Nahrungsaufnahme gegenüber Deiner Aktivität aufzuwiegen. Ganz simpel, ohne viel Technik, fast alles ist schon da. Du trägst nur abends Deine Bewegung ein und sprichst Deine Mahlzeiten per Spracherkennung ein. Lade einen oder mehrere Freunde ein oder buche einen Trainer dafür."
                 },
                 {
                   key: "coach_offer",
@@ -21754,7 +21763,7 @@
             cta.className = "go-slide__cta is-owned";
           }
           if (owned) cta.textContent = isCoachSelf ? "Registriert" : isZirkel ? "Ich bin dabei" : "Gebucht";
-          else cta.textContent = offer.key === "coach_offer" ? "Registrierung" : isZirkel ? "Beitreten" : "Buchen";
+          else cta.textContent = offer.key === "coach_offer" ? "Registrierung" : isZirkel ? "Beitreten" : offer.key === "ernaehrung" ? "Starte 4 Wochen" : "Buchen";
           /* Ich als Coach: über „Registrierung“ der Knopf „Anmelden“ (Selbst-Anmeldung, unverifiziert) */
           if (offer.key === "coach_offer") {
             var signup = document.createElement("button");
@@ -21941,6 +21950,15 @@
             /* gebucht: ohne Titel, Bild, Text und „Gebucht“; oben „Ernährung tracken“, darunter die getrackten Tage */
             cta.hidden = true; cta.style.display = "none";
             card.classList.add("go-slide--pins");
+            /* Challenge-Stand: Tag X von 28, Ende */
+            var ci = window.GoSupport && GoSupport.challengeInfo ? GoSupport.challengeInfo("ernaehrung") : null;
+            if (ci) {
+              var stand = document.createElement("p");
+              stand.className = "go-nchallenge";
+              var endLbl = ci.end ? new Date(ci.end + "T12:00:00Z").toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "numeric" }) : "";
+              stand.innerHTML = "<b>Tag " + Math.min(ci.day, ci.days) + " von " + ci.days + "</b>" + (endLbl ? " · bis " + escapeHtml(endLbl) : "");
+              card.appendChild(stand);
+            }
             var track = document.createElement("button");
             track.type = "button";
             track.className = "go-slide__cta";
@@ -21949,6 +21967,27 @@
               openNutritionLogModal({ day: Log.berlinToday() });
             });
             card.appendChild(track);
+            /* zusammen machen: Freunde einladen (Teilen) oder Trainer buchen (Initialgespräch) */
+            var duo = document.createElement("div");
+            duo.className = "go-nchallenge__duo";
+            var inv = document.createElement("button");
+            inv.type = "button";
+            inv.className = "go-slide__cta";
+            inv.textContent = "Freunde einladen";
+            inv.addEventListener("click", function () {
+              var txt = "Machst Du mit? 4 Wochen Ernährung mit gogogo: abends Bewegung eintragen, Mahlzeiten einsprechen, gemeinsam dranbleiben.";
+              var url = location.origin + "/workout/";
+              if (navigator.share) { navigator.share({ title: "gogogo Ernährung", text: txt, url: url }).catch(function () {}); return; }
+              window.open("https://wa.me/?text=" + encodeURIComponent(txt + " " + url), "_blank");
+            });
+            var pt = document.createElement("button");
+            pt.type = "button";
+            pt.className = "go-slide__cta";
+            pt.textContent = "Trainer buchen";
+            pt.addEventListener("click", function () { jumpToGoOffer("web_call"); });
+            duo.appendChild(inv);
+            duo.appendChild(pt);
+            card.appendChild(duo);
             var nDays = document.createElement("div");
             nDays.className = "go-ndays";
             nDays.id = "go-nutrition-days";
