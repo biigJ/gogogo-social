@@ -9236,16 +9236,17 @@
   <script src="/natalyaalice/friend-browse.js?v=gfb-6"></script>
   <script src="/natalyaalice/go-dialog.js?v=dlg-36"></script>
   <script src="/natalyaalice/go-usage.js?v=gus-5"></script>
-  <script src="/natalyaalice/go-messages.js?v=msg-46"></script>
+  <script src="/natalyaalice/go-messages.js?v=msg-47"></script>
   <script src="/natalyaalice/go-onboarding.js?v=gob-5"></script>
   <script src="/natalyaalice/go-zirkel-setup.js?v=gz-5"></script>
   <script src="/natalyaalice/ausdauer-timer.js?v=gtm-4"></script>
   <script src="/natalyaalice/share-card.js?v=sc-1"></script>
-  <script src="/natalyaalice/heute-v3.js?v=feed-249"></script>
+  <script src="/natalyaalice/heute-v3.js?v=feed-250"></script>
   <script src="/natalyaalice/go-chat.js?v=gch-7"></script>
   <script src="/natalyaalice/place-picker.js?v=pp-4"></script>
   <script src="/natalyaalice/woche-reels.js?v=woche-138"></script>
-  <script src="/natalyaalice/support.js?v=support-42"></script>
+  <script src="/natalyaalice/support.js?v=support-43"></script>
+  <script src="/natalyaalice/food-challenge.js?v=gfood-1"></script>
   <script src="/natalyaalice/pt-calendar.js?v=gpt-4"></script>
   <script src="/natalyaalice/coach-group.js?v=gcg-8"></script>
   <script>
@@ -21455,8 +21456,47 @@
       }
 
       /* Plus-Punkt aktivieren: immer erst die Bestätigung mittig, danach direkt nutzbar (Seite bzw. Karte öffnet sich) */
+      /* Plus → Ernährung (food-challenge.js, go-food-challenge.sql): Host einmal setzen */
+      function initGoFood() {
+        if (!window.GoFood || initGoFood.done) return !!window.GoFood;
+        initGoFood.done = true;
+        GoFood.init({
+          rest: rest,
+          me: function () { return sessionAccount ? String(sessionAccount.id) : ""; },
+          toast: function (m) { gogogoToast(m); },
+          friends: function () { return (teamPeople || []).filter(function (p) { return p && !p.isSelf && isUuid(p.id); }); },
+          coachId: function () { return sessionAccount ? sessionAccount.trainer_id : ""; },
+          estimate: function (text, meal) { return estimateMacros(text, meal); },
+          getBmr: function () { var a = healthPrefs(); return Number((a.health && a.health.bmr) || 0) || 0; },
+          setBmr: function (n) { var a = healthPrefs(); a.health.bmr = n; return saveHealthPrefs(a); },
+          challenge: function () { return window.GoSupport && GoSupport.challengeInfo ? GoSupport.challengeInfo("ernaehrung") : null; },
+          /* Start der 4 Wochen: abgelaufene Challenge beenden, neu buchen, Plus und Aktuell auffrischen */
+          start: function () {
+            var old = GoSupport.challengeInfo ? GoSupport.challengeInfo("ernaehrung") : null;
+            var prep = old && old.over && GoSupport.cancelOffer ? Promise.resolve(GoSupport.cancelOffer("ernaehrung")).catch(function () {}) : Promise.resolve();
+            return prep.then(function () { return GoSupport.bookOffer("ernaehrung", { silent: true }); }).then(function () {
+              paintGoRail(true);
+              if (typeof renderProfil === "function") renderProfil();
+              if (window.HeuteAccountability && HeuteAccountability.refresh) HeuteAccountability.refresh();
+              setTimeout(function () { jumpToGoOffer("ernaehrung"); }, 60);
+              return true;
+            }).catch(function () { gogogoToast("Starten ging gerade nicht"); return false; });
+          }
+        });
+        /* Einträge geändert: Karte in Aktuell und Plus-Seite auffrischen */
+        document.addEventListener("go:food-change", function () {
+          if (window.HeuteAccountability && HeuteAccountability.refresh) HeuteAccountability.refresh();
+          var sl = document.querySelector('#go-rail [data-offer="ernaehrung"]');
+          if (sl && window.GoFood) GoFood.mountPlus(sl.querySelector(":scope > .go-slide__body") || sl, !!(window.GoSupport && GoSupport.offerOwned("ernaehrung")));
+        });
+        return true;
+      }
+      window.__goInitFood = initGoFood;
+
       function plusActivate(key, title, btn) {
         if (!window.GoDialog || !window.GoSupport || !GoSupport.bookOffer) return;
+        /* Ernährung: Onboarding (Grund, Ablauf, Grundverbrauch, Bettgehzeit), dann Start */
+        if (key === "ernaehrung" && initGoFood()) { GoFood.onboard(); return; }
         /* Ernährung: Challenge über 4 Wochen; eine abgelaufene wird erst beendet, dann neu gestartet (Start = heute) */
         var isFood = key === "ernaehrung";
         var endTxt = new Date(Date.now() + 27 * 864e5).toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "numeric" });
@@ -21950,49 +21990,11 @@
             /* gebucht: ohne Titel, Bild, Text und „Gebucht“; oben „Ernährung tracken“, darunter die getrackten Tage */
             cta.hidden = true; cta.style.display = "none";
             card.classList.add("go-slide--pins");
-            /* Challenge-Stand: Tag X von 28, Ende */
-            var ci = window.GoSupport && GoSupport.challengeInfo ? GoSupport.challengeInfo("ernaehrung") : null;
-            if (ci) {
-              var stand = document.createElement("p");
-              stand.className = "go-nchallenge";
-              var endLbl = ci.end ? new Date(ci.end + "T12:00:00Z").toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "numeric" }) : "";
-              stand.innerHTML = "<b>Tag " + Math.min(ci.day, ci.days) + " von " + ci.days + "</b>" + (endLbl ? " · bis " + escapeHtml(endLbl) : "");
-              card.appendChild(stand);
-            }
-            var track = document.createElement("button");
-            track.type = "button";
-            track.className = "go-slide__cta";
-            track.textContent = "Ernährung tracken";
-            track.addEventListener("click", function () {
-              openNutritionLogModal({ day: Log.berlinToday() });
-            });
-            card.appendChild(track);
-            /* zusammen machen: Freunde einladen (Teilen) oder Trainer buchen (Initialgespräch) */
-            var duo = document.createElement("div");
-            duo.className = "go-nchallenge__duo";
-            var inv = document.createElement("button");
-            inv.type = "button";
-            inv.className = "go-slide__cta";
-            inv.textContent = "Freunde einladen";
-            inv.addEventListener("click", function () {
-              var txt = "Machst Du mit? 4 Wochen Ernährung mit gogogo: abends Bewegung eintragen, Mahlzeiten einsprechen, gemeinsam dranbleiben.";
-              var url = location.origin + "/workout/";
-              if (navigator.share) { navigator.share({ title: "gogogo Ernährung", text: txt, url: url }).catch(function () {}); return; }
-              window.open("https://wa.me/?text=" + encodeURIComponent(txt + " " + url), "_blank");
-            });
-            var pt = document.createElement("button");
-            pt.type = "button";
-            pt.className = "go-slide__cta";
-            pt.textContent = "Trainer buchen";
-            pt.addEventListener("click", function () { jumpToGoOffer("web_call"); });
-            duo.appendChild(inv);
-            duo.appendChild(pt);
-            card.appendChild(duo);
-            var nDays = document.createElement("div");
-            nDays.className = "go-ndays";
-            nDays.id = "go-nutrition-days";
-            card.appendChild(nDays);
-            paintNutritionDays(nDays);
+            /* Stand, Heute, Wochenplan, Bettgehzeit, einladen, Coach, Tage (food-challenge.js) */
+            if (initGoFood()) GoFood.mountPlus(card.querySelector(":scope > .go-slide__body") || card, true);
+          } else if (offer.key === "ernaehrung" && initGoFood()) {
+            /* nicht gestartet: Einladungen von Freunden/Coach-Anfragen unter dem Text */
+            GoFood.mountPlus(card.querySelector(":scope > .go-slide__body") || card, false);
           }
           if (offer.key === "kraft_tracking" && owned) {
             /* aktiv: nur das Tracking, ohne Titel, Bild, Text und „Gebucht“ */

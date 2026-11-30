@@ -14,6 +14,11 @@
 
   var NEWS = [
     {
+      key: "news:2026-11-30-ernaehrung-protokoll",
+      at: "2026-11-30T19:00:00Z",
+      text: "Ernährung: Tagesprotokoll mit gegessen und verbraucht, Essenswoche planen, Abend-Check zur Bettgehzeit, Freunde und Coach in der App einladen. Plus → Ernährung."
+    },
+    {
       key: "news:2026-11-30-ernaehrung-4w",
       at: "2026-11-30T18:30:00Z",
       text: "Plus → Ernährung ist jetzt eine 4-Wochen-Challenge: „Starte 4 Wochen“, Freunde einladen oder Trainer buchen."
