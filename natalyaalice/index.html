@@ -6947,6 +6947,8 @@
     .profile-rating .gcr-stars svg { width: 18px; height: 18px; }
     .profile-rating__more { margin-left: 4px; text-decoration: underline; text-underline-offset: 3px; opacity: .75; }
     .go-coach-rating { margin: 4px 0 12px; }
+    /* Meine Freunde, Quadrat: waagerechte Reihe statt Stapel (kein fester Stapel-Rahmen) */
+    .friend-wallet.is-browse { height: auto !important; overflow: visible !important; scroll-snap-type: none !important; }
     /* Plus → Stressabbau: Zettel-Liste */
     .go-pi-list { display: flex; flex-direction: column; gap: 14px; padding: 6px 2px 24px; }
     .go-pi:not(#_) { display: flex; flex-direction: column; gap: 6px; width: 100%; margin: 0; padding: 14px 16px; box-sizing: border-box; border: 0; border-radius: 3px;
@@ -9193,14 +9195,15 @@
   <script src="/natalyaalice/admin-inbox.js?v=ga-60-kpi"></script>
   <script src="/natalyaalice/coach-reviews.js?v=gcr-7"></script>
   <script src="/natalyaalice/coach-browse.js?v=gcb-4"></script>
+  <script src="/natalyaalice/friend-browse.js?v=gfb-2"></script>
   <script src="/natalyaalice/go-dialog.js?v=dlg-35"></script>
   <script src="/natalyaalice/go-usage.js?v=gus-5"></script>
-  <script src="/natalyaalice/go-messages.js?v=msg-40"></script>
+  <script src="/natalyaalice/go-messages.js?v=msg-41"></script>
   <script src="/natalyaalice/go-onboarding.js?v=gob-5"></script>
   <script src="/natalyaalice/go-zirkel-setup.js?v=gz-5"></script>
   <script src="/natalyaalice/ausdauer-timer.js?v=gtm-4"></script>
   <script src="/natalyaalice/share-card.js?v=sc-1"></script>
-  <script src="/natalyaalice/heute-v3.js?v=feed-242"></script>
+  <script src="/natalyaalice/heute-v3.js?v=feed-243"></script>
   <script src="/natalyaalice/go-chat.js?v=gch-6"></script>
   <script src="/natalyaalice/place-picker.js?v=pp-4"></script>
   <script src="/natalyaalice/woche-reels.js?v=woche-138"></script>
@@ -19622,7 +19625,9 @@
             }
             wallet.hidden = !walletOn;
             if (walletOn && !wallet.childElementCount) {
-              paintFriendWallet(wallet, people, inGroup);
+              /* Quadrat: waagerecht durch die Freunde wischen (friend-browse.js), sonst alter Stapel */
+              if (friendBrowseReady()) { wallet.classList.add("is-browse"); GoFriendBrowse.mount(wallet, people); }
+              else paintFriendWallet(wallet, people, inGroup);
               walletState.el = wallet;
               walletState.key = wKey;
             }
@@ -22225,6 +22230,51 @@
                   body: { author_id: sessionAccount.id, audience: "coach", recipients: [String(old.id)], to_id: String(old.id), body: body } }).catch(function () {});
               }
               return job;
+            }
+          });
+        }
+        return true;
+      }
+
+      /* Meine Freunde, quadratische Ansicht (friend-browse.js): waagerecht wischen, Suchen → Meine Orte → Freund anfragen */
+      var friendBrowseInit = false;
+      function friendBrowseReady() {
+        if (!window.GoFriendBrowse) return false;
+        if (!friendBrowseInit) {
+          friendBrowseInit = true;
+          GoFriendBrowse.init({
+            rest: rest,
+            me: function () { return sessionAccount ? sessionAccount.id : ""; },
+            toast: function (msg) { gogogoToast(msg); },
+            color: function (c) { return themeColor(c); },
+            openProfile: function (p) { openProfile(p); },
+            myPlaces: function () { return placeNames(sessionAccount && sessionAccount.workout_places); },
+            findPlace: function (name) {
+              if (!window.GoPlacePicker) return Promise.resolve({ name: name });
+              return GoPlacePicker.search(rest, name).then(function (rows) {
+                var hit = (rows || []).filter(function (x) { return GoPlacePicker.norm(x.name) === GoPlacePicker.norm(name); })[0];
+                return hit || { name: name };
+              }).catch(function () { return { name: name }; });
+            },
+            sameSpot: function (place) { return GoPlacePicker.sameSpot(rest, place); },
+            norm: function (n) { return GoPlacePicker.norm(n); },
+            isFriend: function (id) { return teamPeople.some(function (x) { return String(x.id) === String(id); }); },
+            requestState: function (p) {
+              if (teamPeople.some(function (x) { return String(x.id) === String(p.id); })) return "friend";
+              return (friendReqs.outgoing || []).some(function (r) { return String((r.person || {}).id) === String(p.id); }) ? "sent" : "";
+            },
+            /* mit Bestätigung; Team nicht neu bauen, sonst springt die Suche zurück */
+            requestFriend: function (p) {
+              return confirmAddFriend(p).then(function (ok) {
+                if (!ok) return false;
+                return sendFriendRequest(p).then(function (res) {
+                  friendRequestToast(res, String(p.name || p.nickname || "").split(" ")[0] || "Freund");
+                  return true;
+                }).catch(function () {
+                  GoDialog.alert("Maximal 12 Freunde. Coachees zählen nicht mit.");
+                  return false;
+                });
+              });
             }
           });
         }
@@ -28980,14 +29030,50 @@
       function saveProfileOrte() {
         saveProfileFields({ workout_places: profileOrte.list.slice(0, 12), workout_place: profileOrte.list[0] || "" });
       }
+      /* Schon auffindbar, aber ohne Zustimmung (vor go-findable-consent.sql): einmal nach dem Start fragen.
+         Haken → Zustimmung speichern; Abbrechen → nicht mehr auffindbar */
+      document.addEventListener("go:aktuell-ready", function askOldFindable() {
+        document.removeEventListener("go:aktuell-ready", askOldFindable);
+        if (!sessionMode || !sessionAccount || !window.GoDialog) return;
+        rest("go_accounts?id=eq." + encodeURIComponent(sessionAccount.id) + "&select=places_findable,findable_consent_at").then(function (rows) {
+          var r = rows && rows[0];
+          if (!r || !r.places_findable || r.findable_consent_at) return;
+          setTimeout(function () {
+            askFindableConsent().then(function (yes) {
+              rest("go_accounts?id=eq." + encodeURIComponent(sessionAccount.id), {
+                method: "PATCH", prefer: "return=minimal",
+                body: yes ? { findable_consent_at: new Date().toISOString() } : { places_findable: false }
+              }).then(function () {
+                if (!yes) { sessionAccount.places_findable = false; gogogoToast("Du bist über Deine Orte nicht mehr auffindbar."); }
+              }).catch(function () {});
+            });
+          }, 1500);
+        }).catch(function () {});
+      });
+      /* Auffindbar über Orte: nur mit Haken (Zustimmung + Nutzungsbedingungen), Zeitpunkt in findable_consent_at */
+      function askFindableConsent() {
+        if (!window.GoDialog) return Promise.resolve(false);
+        return GoDialog.pick("Über meine Orte auffindbar", [
+          { value: "ok", label: "Ich bin einverstanden, dass andere gogogo Nutzer mich mit Foto, Name, Ziel, Über mich und meinen Orten finden und mir eine Freundschaftsanfrage schicken können. Die Nutzungsbedingungen und Datenschutzhinweise (gogogo.social/datenschutz) habe ich gelesen." }
+        ], { ok: "Auffindbar sein", need: 1, needLabel: "Haken setzen", cancel: "Abbrechen" }).then(function (v) { return !!(v && v.length); });
+      }
       function setOrteFindable(on) {
         if (!sessionAccount || profileOrte.findable === on) return;
+        if (on && !setOrteFindable._ok) {
+          askFindableConsent().then(function (yes) {
+            if (!yes) return;
+            setOrteFindable._ok = true;
+            setOrteFindable(true);
+            setOrteFindable._ok = false;
+          });
+          return;
+        }
         profileOrte.findable = on;
         renderProfileOrte();
         rest("go_accounts?id=eq." + encodeURIComponent(sessionAccount.id), {
           method: "PATCH",
           prefer: "return=minimal",
-          body: { places_findable: on }
+          body: on ? { places_findable: true, findable_consent_at: new Date().toISOString() } : { places_findable: false }
         }).catch(function (err) {
           profileOrte.findable = !on;
           renderProfileOrte();
@@ -29459,9 +29545,13 @@
             ], { ok: "Speichern" }).then(function (picked) {
               if (!picked) return;
               var on = { online: picked.indexOf("online") >= 0, orte: picked.indexOf("orte") >= 0, events: picked.indexOf("events") >= 0 };
+              /* Auffindbar neu an: erst Zustimmung mit Haken */
+              return (on.orte && !cur.orte ? askFindableConsent() : Promise.resolve(true)).then(function (agreed) {
+              if (!agreed) on.orte = false;
               var body = {};
               if (on.online !== cur.online) body.show_online = on.online;
               if (on.orte !== cur.orte) body.places_findable = on.orte;
+              if (on.orte && !cur.orte) body.findable_consent_at = new Date().toISOString();
               if (on.online !== cur.online && !on.online) body.last_active_at = null;
               var jobs = [];
               if (Object.keys(body).length) {
@@ -29476,6 +29566,7 @@
               if (on.events !== cur.events) saveVisibility(on.events ? "friends" : "private");
               return Promise.all(jobs).catch(function () {
                 gogogoToast("Ging nicht (go-online-status.sql?)");
+              });
               });
             });
           });
