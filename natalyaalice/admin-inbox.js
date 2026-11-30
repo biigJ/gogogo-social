@@ -2448,7 +2448,7 @@
   var TABS = [
     { id: "news", label: "Nachrichten" },
     { id: "reports", label: "Meldungen" },
-    { id: "inspiration", label: "Inspiration" },
+    { id: "inspiration", label: "Freunde von Freunden" },
     { id: "wa", label: "Erinnerungen" },
     { id: "coaches", label: "Nutzer" },
     { id: "analyse", label: "Analyse" },
