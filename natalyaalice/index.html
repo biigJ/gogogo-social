@@ -9189,7 +9189,7 @@
   <script src="/natalyaalice/kraft-tracking.js?v=kt-4"></script>
   <script src="/natalyaalice/exercise-media.js?v=gxm-8"></script>
   <script src="/natalyaalice/go-story.js?v=gst-13"></script>
-  <script src="/natalyaalice/bubbles.js?v=bub-19"></script>
+  <script src="/natalyaalice/bubbles.js?v=bub-20"></script>
   <script src="/natalyaalice/go-covers.js?v=cov-6"></script>
   <script src="/natalyaalice/tamagotchi.js?v=tama-8"></script>
   <script src="/natalyaalice/plan-rules.js?v=gpr-1"></script>
@@ -9206,12 +9206,12 @@
   <script src="/natalyaalice/friend-browse.js?v=gfb-5"></script>
   <script src="/natalyaalice/go-dialog.js?v=dlg-36"></script>
   <script src="/natalyaalice/go-usage.js?v=gus-5"></script>
-  <script src="/natalyaalice/go-messages.js?v=msg-42"></script>
+  <script src="/natalyaalice/go-messages.js?v=msg-43"></script>
   <script src="/natalyaalice/go-onboarding.js?v=gob-5"></script>
   <script src="/natalyaalice/go-zirkel-setup.js?v=gz-5"></script>
   <script src="/natalyaalice/ausdauer-timer.js?v=gtm-4"></script>
   <script src="/natalyaalice/share-card.js?v=sc-1"></script>
-  <script src="/natalyaalice/heute-v3.js?v=feed-247"></script>
+  <script src="/natalyaalice/heute-v3.js?v=feed-248"></script>
   <script src="/natalyaalice/go-chat.js?v=gch-6"></script>
   <script src="/natalyaalice/place-picker.js?v=pp-4"></script>
   <script src="/natalyaalice/woche-reels.js?v=woche-138"></script>
@@ -18521,10 +18521,27 @@
           return rest("go_aktuell_posts", { method: "POST", prefer: "return=minimal", body: crow }).then(function () { return true; });
         }
         var aud = cGid ? "circle" : ["ich", "team", "gruppe", "coach", "alles"].indexOf(view) >= 0 ? view : "alles";
-        var mentionJob = /@/.test(body) && aud !== "ich" ? mentionPeople(view).then(function (pp) { return findMention(body, pp); }).catch(function () { return null; }) : Promise.resolve(null);
+        var mentionTok = aud !== "ich" ? (body.match(/(^|\s)(@[^\s@.,!?;:]+)/) || [])[2] : "";
+        var mentionJob = mentionTok ? mentionPeople(view).then(function (pp) { return findMention(body, pp); }).catch(function () { return null; }) : Promise.resolve(null);
+        /* Antwort im Faden „An alle Coachees“ auf die Nachricht eines Coachees: nur an diese Person */
+        var replyTo = null;
+        if (aud === "coach" && ex.reply_to && window.HeuteAccountability && HeuteAccountability.chatMsgs) {
+          var om = HeuteAccountability.chatMsgs().filter(function (x) { return String(x.id) === String(ex.reply_to); })[0];
+          if (om && String(om.author_id) !== String(sessionAccount.id)) replyTo = { id: String(om.author_id) };
+        }
         return Promise.all([kreisRecipients(cGid ? view : aud), mentionJob]).then(function (r) {
           var ids = r[0];
-          var to = r[1];
+          var to = r[1] || replyTo;
+          /* @Name passt zu niemandem: nicht still an alle senden, erst fragen */
+          if (mentionTok && !r[1] && !replyTo) {
+            var ask = window.GoDialog ? GoDialog.confirm(mentionTok + " passt zu niemandem hier. Trotzdem an alle in dieser Ansicht senden?", { ok: "An alle senden", cancel: "Abbrechen" }) : Promise.resolve(true);
+            return ask.then(function (yes) { return yes ? { ids: ids, to: null } : null; });
+          }
+          return { ids: ids, to: to };
+        }).then(function (res) {
+          if (!res) return false;
+          var ids = res.ids;
+          var to = res.to;
           var row = { author_id: sessionAccount.id, audience: aud, recipients: ids, body: body.slice(0, 2000) };
           /* @Name: nur diese Person sieht die Nachricht (in diesem Bereich) */
           if (to && to.id) { row.recipients = [String(to.id)]; row.to_id = String(to.id); }
@@ -18532,8 +18549,8 @@
           if (aud === "gruppe") { var g = (myGroups() || [])[0]; if (g && g.id) row.audience_id = String(g.id); }
           if (ex.media_url) { row.media_url = ex.media_url; row.media_kind = ex.media_kind || "img"; }
           if (ex.reply_to) row.reply_to = ex.reply_to;
-          return rest("go_aktuell_posts", { method: "POST", prefer: "return=minimal", body: row });
-        }).then(function () { return true; });
+          return rest("go_aktuell_posts", { method: "POST", prefer: "return=minimal", body: row }).then(function () { return true; });
+        });
       }
 
       /* Chat: Direktnachricht an einen Freund (audience team, nur an ihn) oder an einen Kreis */
@@ -18560,7 +18577,7 @@
         var bub = window.GoBubbles ? GoBubbles.mine() : null;
         if (bub) out.push({ key: "bubble", name: bub.name || "Bubble", photo: bub.photo_url || "", icon: (window.GoBubbles && GoBubbles.SOAP_SVG) || "" });
         var hasCoachees = sessionIsTrainer && (teamPeople || []).some(function (p) { return p && !p.isSelf && String(p.trainer_id || "") === mine; });
-        if (hasCoachees) out.push({ key: "coach", name: "Meine Coachees", icon: KREIS_ICON.group || "", coach: true });
+        if (hasCoachees) out.push({ key: "coach", name: "An alle Coachees", icon: KREIS_ICON.group || "", coach: true });
         var st = kreiseState || {};
         if (sessionAccount && sessionAccount.trainer_id) {
           out.push({ key: "mycoach", name: "Coach " + String((st.coach && st.coach.name) || "").split(" ")[0], photo: (st.coach && st.coach.photo_url) || "", coach: true });
@@ -18571,15 +18588,21 @@
         var H = window.HeuteAccountability;
         if (!H || !H.chatMsgs) return [];
         var mine = String((sessionAccount && sessionAccount.id) || "");
-        if (String(key).indexOf("dm:") === 0) {
-          var o = String(key).slice(3);
+        /* Ein Faden pro Person: Direkt- und Coaching-Nachrichten zwischen uns beiden zusammen.
+           Mein Coach = Faden mit dem Coach, dazu seine Nachrichten an alle Coachees. */
+        var coachId = String((sessionAccount && sessionAccount.trainer_id) || "");
+        if (String(key).indexOf("dm:") === 0 || key === "mycoach") {
+          var o = key === "mycoach" ? coachId : String(key).slice(3);
+          if (!o) return [];
           return H.chatMsgs().filter(function (m) {
             var a = String(m.author_id), t = String(m.to_id || "");
-            /* Direktnachricht: ohne Coaching (audience coach steht im Coaching-Gespräch) */
-            return t && m.audience !== "coach" && ((a === mine && t === o) || (a === o && t === mine));
+            if (t && ((a === mine && t === o) || (a === o && t === mine))) return true;
+            return o === coachId && a === coachId && !t && m.audience === "coach";
           });
         }
         var l = H.kreisMsgsFor ? H.kreisMsgsFor(key) : [];
+        /* An alle Coachees: nur Rundnachrichten; Nachrichten einzelner Coachees stehen im Faden mit der Person */
+        if (key === "coach") return l.filter(function (m) { return !m.to_id; });
         /* Freunde gesamt: Nachrichten an einzelne stehen im Gespräch mit der Person */
         return key === "team" ? l.filter(function (m) { return !m.to_id && m.audience !== "coach"; }) : l;
       }
@@ -18588,7 +18611,11 @@
         initGoChat.done = true;
         GoChat.init({
           me: function () { return String((sessionAccount && sessionAccount.id) || ""); },
-          friends: function () { return (teamPeople || []).filter(function (p) { return p && !p.isSelf && isUuid(p.id); }); },
+          /* der eigene Coach hat seinen Faden unter „Coach …“ (Direkt- und Coaching-Nachrichten zusammen), nicht doppelt als Person */
+          friends: function () {
+            var cid = String((sessionAccount && sessionAccount.trainer_id) || "");
+            return (teamPeople || []).filter(function (p) { return p && !p.isSelf && isUuid(p.id) && String(p.id) !== cid; });
+          },
           kreise: chatKreise,
           msgs: chatMsgs,
           bubbleMsgs: function () { return window.GoBubbles && GoBubbles.mine() && GoBubbles.messages ? GoBubbles.messages() : Promise.resolve([]); },
@@ -18597,7 +18624,7 @@
           onThread: function (k) {
             document.body.classList.toggle("go-say-open", !!k);
             var inp = document.querySelector("#gbub-compose .gbub-compose__inp");
-            if (k) { if (inp) inp.placeholder = ""; }
+            if (k) { if (inp) inp.placeholder = k === "coach" ? "Geht an alle Coachees" : ""; }
             else { if (inp) inp.blur(); syncHeuteSay(); }
           },
           onClose: function () { try { paintPill(); } catch (e) {} }

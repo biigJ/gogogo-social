@@ -300,8 +300,14 @@
     var author = String(m.author_id || "");
     if (aud === "circle" && m.audience_id) return "circle:" + m.audience_id;
     if (aud === "gruppe") return "gruppe";
-    if (aud === "coach") return host.sessionAccount && String(host.sessionAccount.trainer_id || "") === author ? "mycoach" : "coach";
-    if (String(m.to_id || "") === me()) return "dm:" + author;
+    /* ein Faden pro Person (Direkt- und Coaching-Nachrichten zusammen); mit dem eigenen Coach = „mycoach“ */
+    var coachId = String((host.sessionAccount && host.sessionAccount.trainer_id) || "");
+    var to = String(m.to_id || "");
+    if (to && (to === me() || author === me())) {
+      var other = author === me() ? to : author;
+      return other === coachId ? "mycoach" : "dm:" + other;
+    }
+    if (aud === "coach") return coachId && coachId === author ? "mycoach" : "coach";
     return "team";
   }
   /* heute / morgen / Wochentag */
