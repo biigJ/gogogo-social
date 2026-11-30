@@ -7504,6 +7504,8 @@
       <button type="button" data-menu="bubbles_view" class="view-toggle">Kreise</button>
       <button type="button" data-menu="website">Website besuchen</button>
       <button type="button" data-menu="info">Info</button>
+      <button type="button" data-menu="konto_pause">Konto pausieren</button>
+      <button type="button" data-menu="konto_loeschen">Konto löschen</button>
       <a href="/impressum/?from=app">Impressum</a>
       <a href="/datenschutz/?from=app">Datenschutz</a>
       <a href="/nutzungsbedingungen/?from=app">Nutzungsbedingungen</a>
@@ -11669,6 +11671,45 @@
         }
         if (field === "privatsphaere") {
           openPrivacySettings();
+          return;
+        }
+        /* Konto pausieren / löschen (go-konto-selbst.sql): jeweils mit Bestätigung, danach abmelden */
+        if (field === "konto_pause" || field === "konto_loeschen") {
+          var leaveApp = function () {
+            try { if (window.GoAccountSession) GoAccountSession.clear(); } catch (eL) {}
+            location.replace("/login/");
+          };
+          var sqlFail = function (err) {
+            var m = String((err && err.message) || "");
+            GoDialog.alert(/Admin/i.test(m) ? "Admin-Konten können nicht selbst gelöscht werden." : /PGRST202|function/i.test(m) ? "Geht erst mit go-konto-selbst.sql in Supabase." : "Ging gerade nicht. Bitte nochmal versuchen.");
+          };
+          if (field === "konto_pause") {
+            GoDialog.confirm("Konto pausieren?", {
+              body: "Für andere bist Du unsichtbar: Profil, Events und Beiträge. Deine Daten bleiben. Wenn Du Dich wieder anmeldest, kannst Du weitermachen.",
+              ok: "Pausieren", cancel: "Abbrechen"
+            }).then(function (yes) {
+              if (!yes) return;
+              rest("rpc/go_set_my_pause", { method: "POST", body: { p_on: true } })
+                .then(function () { return GoDialog.alert("Konto pausiert.", { body: "Bis bald. Melde Dich einfach wieder an." }); })
+                .then(leaveApp)
+                .catch(sqlFail);
+            });
+            return;
+          }
+          GoDialog.confirm("Konto endgültig löschen?", {
+            body: "Profil, Events, Nachrichten, Freundschaften und Buchungen werden gelöscht. Das lässt sich nicht rückgängig machen. Pausieren behält Deine Daten.",
+            ok: "Weiter", cancel: "Abbrechen"
+          }).then(function (yes) {
+            if (!yes) return null;
+            return GoDialog.prompt("Zum Bestätigen LÖSCHEN eintippen.", "", { ok: "Endgültig löschen", cancel: "Abbrechen" });
+          }).then(function (word) {
+            if (word == null) return;
+            if (String(word).trim().toUpperCase() !== "LÖSCHEN") { GoDialog.alert("Nicht gelöscht. Das Wort stimmte nicht."); return; }
+            rest("rpc/go_delete_my_account", { method: "POST", body: {} })
+              .then(function () { return GoDialog.alert("Dein Konto ist gelöscht."); })
+              .then(leaveApp)
+              .catch(sqlFail);
+          });
           return;
         }
         if (field === "feed_darstellung") {
@@ -25316,6 +25357,20 @@
         }, 6000);
       }
 
+      /* Pausiertes Konto (go-konto-selbst.sql): beim Öffnen fragen, ob es weitergeht */
+      if (sessionMode && sessionAccount && sessionAccount.id && window.GoDialog) {
+        rest("go_accounts?id=eq." + encodeURIComponent(sessionAccount.id) + "&select=paused_at").then(function (rows) {
+          if (!rows || !rows[0] || !rows[0].paused_at) return;
+          GoDialog.confirm("Dein Konto ist pausiert.", { body: "Für andere bist Du gerade unsichtbar. Wieder aktiv werden?", ok: "Weitermachen", cancel: "Abmelden" }).then(function (yes) {
+            if (yes) {
+              rest("rpc/go_set_my_pause", { method: "POST", body: { p_on: false } }).then(function () { gogogoToast("Willkommen zurück"); }).catch(function () {});
+              return;
+            }
+            try { if (window.GoAccountSession) GoAccountSession.clear(); } catch (eP) {}
+            location.replace("/login/");
+          });
+        }).catch(function () {});
+      }
       /* Gesperrtes Konto (Admin → Gemeldet → Sperren, go-bubble-chat.sql): Hinweis und abmelden */
       if (sessionMode && sessionAccount && sessionAccount.id) {
         rest("go_accounts?id=eq." + encodeURIComponent(sessionAccount.id) + "&select=blocked_at").then(function (rows) {
