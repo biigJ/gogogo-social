@@ -14,6 +14,11 @@
 
   var NEWS = [
     {
+      key: "news:2026-11-30-chat-events",
+      at: "2026-11-30T17:00:00Z",
+      text: "Kommentare unter Events stehen jetzt auch im Chat mit der Person, mit Event-Name und Foto. Antwort im Chat landet wieder unter dem Event."
+    },
+    {
       key: "news:2026-11-30-chat-coach",
       at: "2026-11-30T16:00:00Z",
       text: "Chat: Mit Deinem Coach gibt es nur noch einen Faden, Direkt- und Coaching-Nachrichten zusammen. @Name, der zu niemandem passt, geht nicht mehr still an alle."
