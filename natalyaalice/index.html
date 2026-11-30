@@ -9199,10 +9199,10 @@
   <script src="/natalyaalice/orte.js?v=gor-2"></script>
   <script src="/natalyaalice/alternatives.js?v=alt-1"></script>
   <script src="/natalyaalice/coach-portal.js?v=cp-13"></script>
-  <script src="/natalyaalice/admin-inbox.js?v=ga-61-kpi"></script>
+  <script src="/natalyaalice/admin-inbox.js?v=ga-62-kpi"></script>
   <script src="/natalyaalice/coach-reviews.js?v=gcr-7"></script>
   <script src="/natalyaalice/coach-browse.js?v=gcb-4"></script>
-  <script src="/natalyaalice/inspiration.js?v=gin-5"></script>
+  <script src="/natalyaalice/inspiration.js?v=gin-6"></script>
   <script src="/natalyaalice/friend-browse.js?v=gfb-5"></script>
   <script src="/natalyaalice/go-dialog.js?v=dlg-36"></script>
   <script src="/natalyaalice/go-usage.js?v=gus-5"></script>
@@ -18870,7 +18870,13 @@
             rest: rest,
             sessionAccount: sessionAccount,
             toast: gogogoToast,
-            onAdminClosed: paintAdminBadge
+            onAdminClosed: paintAdminBadge,
+            /* Admin → Inspiration: Beitrag ansehen oder im Editor öffnen (Plus-Modul inspiration.js) */
+            openInspiration: function (id, mode, done) {
+              if (!inspirationReady()) return;
+              if (!id) { GoInspiration.create(done); return; }
+              if (mode === "view") GoInspiration.view(id); else GoInspiration.edit(id, done);
+            }
           };
           var adminBtn = document.createElement("button");
           adminBtn.type = "button";
@@ -20952,6 +20958,24 @@
         }).catch(function () {});
       }
       /* Plus → Inspiration (inspiration.js, go-inspiration.sql): Porträts, Admins schreiben und laden Fotos/Film hoch */
+      var inspirationInit = false;
+      function inspirationReady() {
+        if (!window.GoInspiration) return false;
+        if (!inspirationInit) {
+          inspirationInit = true;
+          GoInspiration.init({
+            rest: rest,
+            me: function () { return sessionAccount ? sessionAccount.id : ""; },
+            /* nur echtes Admin-Konto (go_accounts.is_admin); die Datenbank prüft das zusätzlich */
+            isAdmin: function () { return !!(sessionAccount && sessionAccount.is_admin); },
+            myName: function () { return personName(); },
+            storage: { url: SUPABASE_URL, key: SUPABASE_KEY },
+            openProfile: function (p) { openProfile(p); },
+            toast: function (m) { gogogoToast(m); }
+          });
+        }
+        return true;
+      }
       function mountInspiration(card) {
         if (!window.GoInspiration || !card) return;
         var panel = card.querySelector("[data-gin-panel]");
@@ -20962,16 +20986,7 @@
           (card.querySelector(":scope > .go-slide__body") || card).appendChild(panel);
         }
         panel.dataset.ginReady = "1";
-        GoInspiration.init({
-          rest: rest,
-          me: function () { return sessionAccount ? sessionAccount.id : ""; },
-          /* nur echtes Admin-Konto (go_accounts.is_admin); die Datenbank prüft das zusätzlich */
-          isAdmin: function () { return !!(sessionAccount && sessionAccount.is_admin); },
-          myName: function () { return personName(); },
-          storage: { url: SUPABASE_URL, key: SUPABASE_KEY },
-          openProfile: function (p) { openProfile(p); },
-          toast: function (m) { gogogoToast(m); }
-        });
+        inspirationReady();
         GoInspiration.mount(panel);
       }
       function mountOrte(card) {

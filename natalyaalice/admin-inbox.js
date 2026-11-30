@@ -348,6 +348,103 @@
     return '<button type="button" class="ga-act" data-ga-req="' + esc(id) + '">Anfrage Coach</button>';
   }
 
+  /* ---------- Inspiration (go_inspiration): Einreichungen prüfen, freigeben, ablehnen, Profil verknüpfen, Reihenfolge ---------- */
+  var INSP_ST = { entwurf: "Entwurf", eingereicht: "Eingereicht", veroeffentlicht: "Veröffentlicht", abgelehnt: "Abgelehnt" };
+  function loadInspiration() {
+    st.insp = "loading";
+    return host.rest("go_inspiration?select=id,name,headline,status,published,sort,account_id,updated_at,photos,film_url,review_note&order=sort.asc,updated_at.desc&limit=300")
+      .then(function (r) { if (!st) return; st.insp = r || []; var ids = st.insp.map(function (x) { return x.account_id; }).filter(Boolean);
+        if (!ids.length) { paint(); return; }
+        return host.rest("go_accounts?id=in.(" + ids.join(",") + ")&select=id,name,nickname").then(function (a) { st.inspAcc = {}; (a || []).forEach(function (x) { st.inspAcc[x.id] = x; }); paint(); }); })
+      .catch(function () { if (st) { st.insp = "error"; paint(); } });
+  }
+  function paintInspiration() {
+    var l = st.insp;
+    if (!l) { loadInspiration(); return '<p class="cp-hint">Lädt …</p>'; }
+    if (l === "loading") return '<p class="cp-hint">Lädt …</p>';
+    if (l === "error") return '<p class="cp-hint">Laden ging nicht (go-inspiration.sql?).</p>';
+    var rank = { eingereicht: 0, entwurf: 1, abgelehnt: 2, veroeffentlicht: 3 };
+    var list = l.slice().sort(function (a, b) { return (rank[a.status] - rank[b.status]) || (a.sort - b.sort) || String(b.updated_at).localeCompare(String(a.updated_at)); });
+    var pubs = l.filter(function (x) { return x.published; }).sort(function (a, b) { return (a.sort - b.sort) || String(b.updated_at).localeCompare(String(a.updated_at)); });
+    function b(act, id, label, dark) { return '<button type="button" class="ga-act' + (dark ? " is-on" : "") + '" data-gin="' + act + '" data-id="' + esc(id) + '">' + label + "</button>"; }
+    return '<p class="cp-hint">Eingereichte Porträts zuerst. Inhalt bearbeiten: Öffnen. Reihenfolge gilt für die Liste unter Plus → Inspiration.</p>' +
+      '<div class="ga-tk__top">' + b("new", "", "Neuer Beitrag", true) + "</div>" +
+      (list.length ? list.map(function (r) {
+        var acc = r.account_id && st.inspAcc ? st.inspAcc[r.account_id] : null;
+        var img = (r.photos || [])[0];
+        var pi = pubs.indexOf(r);
+        return '<div class="ga-item" style="align-items:flex-start">' +
+          (img ? '<img class="ga-face" src="' + esc(img) + '" alt="" style="border-radius:8px" />' : '<span class="ga-face" style="border-radius:8px">' + esc(String(r.name || "?").slice(0, 1)) + "</span>") +
+          '<div class="ga-copy"><p><b>' + esc(r.headline || r.name || "?") + "</b></p>" +
+          '<span class="ga-when">' + esc(INSP_ST[r.status] || r.status) + (r.headline ? " · " + esc(r.name) : "") + (r.film_url ? " · Film" : "") + " · " + esc(when(r.updated_at)) +
+          " · Profil: " + (acc ? esc(acc.name || acc.nickname || "") : "nicht verknüpft") + "</span>" +
+          (r.status === "abgelehnt" && r.review_note ? '<span class="ga-msg">Begründung: ' + esc(r.review_note) + "</span>" : "") +
+          '<div class="ga-acts" style="margin-top:8px;flex-wrap:wrap">' +
+          b("open", r.id, "Öffnen") + b("edit", r.id, "Bearbeiten") +
+          (r.published ? b("unpub", r.id, "Zurückziehen") : b("pub", r.id, r.status === "eingereicht" ? "Freigeben" : "Veröffentlichen", true)) +
+          (r.status === "eingereicht" ? b("reject", r.id, "Ablehnen") : "") +
+          b("link", r.id, acc ? "Profil ändern" : "Profil verknüpfen") +
+          (r.published && pi > 0 ? b("up", r.id, "↑") : "") + (r.published && pi >= 0 && pi < pubs.length - 1 ? b("down", r.id, "↓") : "") +
+          "</div></div></div>";
+      }).join("") : '<p class="cp-hint">Noch keine Beiträge.</p>');
+  }
+  function inspPatch(id, body, msg) {
+    body.updated_at = new Date().toISOString();
+    return host.rest("go_inspiration?id=eq." + encodeURIComponent(id), { method: "PATCH", prefer: "return=minimal", body: body })
+      .then(function () { if (msg && host.toast) host.toast(msg); return loadInspiration(); })
+      .catch(function () { if (host.toast) host.toast("Ging nicht"); });
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target && e.target.closest ? e.target.closest("[data-gin]") : null;
+    if (!t || !st || !st.root || !st.root.contains(t)) return;
+    var a = t.getAttribute("data-gin"), id = t.getAttribute("data-id");
+    var r = (Array.isArray(st.insp) ? st.insp : []).filter(function (x) { return String(x.id) === String(id); })[0];
+    if (a === "new" || a === "edit" || a === "open") {
+      if (!host.openInspiration) return;
+      host.openInspiration(a === "new" ? null : id, a === "open" ? "view" : "edit", function () { loadInspiration(); });
+      return;
+    }
+    if (!r || !global.GoDialog) return;
+    if (a === "pub") {
+      GoDialog.confirm((r.headline || r.name) + " veröffentlichen?", { body: "Danach sehen alle den Beitrag unter Plus → Inspiration.", ok: "Veröffentlichen", cancel: "Abbrechen" })
+        .then(function (yes) { if (yes) inspPatch(id, { published: true, status: "veroeffentlicht", review_note: null }, "Veröffentlicht"); });
+    } else if (a === "unpub") {
+      GoDialog.confirm((r.headline || r.name) + " zurückziehen?", { body: "Der Beitrag ist dann nur noch für Admins und die Person selbst sichtbar.", ok: "Zurückziehen", cancel: "Abbrechen" })
+        .then(function (yes) { if (yes) inspPatch(id, { published: false, status: "entwurf" }, "Zurückgezogen"); });
+    } else if (a === "reject") {
+      GoDialog.prompt("Warum lehnst Du ab? Die Person sieht die Begründung.", "", { multiline: true, ok: "Ablehnen", cancel: "Abbrechen" })
+        .then(function (why) { if (why !== null) inspPatch(id, { published: false, status: "abgelehnt", review_note: String(why || "").trim() || null }, "Abgelehnt"); });
+    } else if (a === "link") {
+      GoDialog.prompt("Profil suchen: Vorname oder Nickname", "", { ok: "Suchen", cancel: "Abbrechen" }).then(function (q) {
+        q = String(q || "").trim();
+        if (!q) return;
+        var like = encodeURIComponent("*" + q.replace(/[*,()]/g, "") + "*");
+        host.rest("go_accounts?or=(name.ilike." + like + ",nickname.ilike." + like + ")&deleted_at=is.null&select=id,name,nickname&limit=12").then(function (list) {
+          var opts = (list || []).map(function (x) { return { label: (x.name || "?") + (x.nickname ? " @" + x.nickname : ""), value: x.id }; });
+          if (r.account_id) opts.push({ label: "Verknüpfung lösen", value: "__none" });
+          if (!opts.length) { GoDialog.alert("Niemand gefunden."); return; }
+          GoDialog.choose("Mit welchem Profil verknüpfen?", opts).then(function (v) {
+            if (!v) return;
+            var acc = (list || []).filter(function (x) { return x.id === v; })[0];
+            GoDialog.confirm(v === "__none" ? "Verknüpfung lösen?" : "Mit " + (acc ? acc.name : "diesem Profil") + " verknüpfen?", { ok: "Speichern", cancel: "Abbrechen" })
+              .then(function (yes) { if (yes) inspPatch(id, { account_id: v === "__none" ? null : v }, "Gespeichert"); });
+          });
+        });
+      });
+    } else if (a === "up" || a === "down") {
+      var pubs = st.insp.filter(function (x) { return x.published; }).sort(function (x, y) { return (x.sort - y.sort) || String(y.updated_at).localeCompare(String(x.updated_at)); });
+      var i = pubs.indexOf(r), j = a === "up" ? i - 1 : i + 1;
+      if (i < 0 || j < 0 || j >= pubs.length) return;
+      var tmp = pubs[i]; pubs[i] = pubs[j]; pubs[j] = tmp;
+      /* Reihenfolge neu durchnummerieren (10er-Schritte), nur geänderte speichern */
+      Promise.all(pubs.map(function (x, k) {
+        var want = (k + 1) * 10;
+        if (x.sort === want) return null;
+        return host.rest("go_inspiration?id=eq." + encodeURIComponent(x.id), { method: "PATCH", prefer: "return=minimal", body: { sort: want } });
+      })).then(loadInspiration).catch(function () { if (host.toast) host.toast("Ging nicht"); });
+    }
+  });
+
   /* Gemeldete Bubble-Nachrichten (go-bubble-chat.sql): Nachricht, Person, Sperren */
   function loadReports() {
     st.reports = "loading";
@@ -2347,6 +2444,7 @@
   var TABS = [
     { id: "news", label: "Nachrichten" },
     { id: "reports", label: "Meldungen" },
+    { id: "inspiration", label: "Inspiration" },
     { id: "wa", label: "Erinnerungen" },
     { id: "coaches", label: "Nutzer" },
     { id: "analyse", label: "Analyse" },
@@ -2374,6 +2472,7 @@
     if (id === "news" && st.data) items(st.data).forEach(function (it) { take(it.at); });
     if (id === "reports" && Array.isArray(st.reports)) st.reports.forEach(function (r) { take(r.created_at); });
     if (id === "tickets" && Array.isArray(st.tickets)) st.tickets.forEach(function (t) { take(t.created_at); });
+    if (id === "inspiration" && Array.isArray(st.insp)) st.insp.forEach(function (r) { if (r.status === "eingereicht") take(r.updated_at); });
     return at;
   }
   function tabHasNew(id) {
@@ -2406,7 +2505,7 @@
       return;
     }
     var fa = document.activeElement, fq = fa && fa.getAttribute ? fa.getAttribute("data-ga-q") : null, fpos = fq ? fa.selectionStart : 0;
-    st.body.innerHTML = st.tab === "reports" ? paintReports() : st.tab === "news" ? paintNews() : st.tab === "wa" ? paintWa() : st.tab === "ex" ? paintEx() : st.tab === "circles" ? paintOrgs("circle") : st.tab === "places" ? paintPlaces() : st.tab === "alts" ? paintAlts() : st.tab === "groups" ? paintOrgs("group") : st.tab === "tickets" ? paintTickets() : st.tab === "analyse" ? paintAnalyse() : paintCoaches();
+    st.body.innerHTML = st.tab === "inspiration" ? paintInspiration() : st.tab === "reports" ? paintReports() : st.tab === "news" ? paintNews() : st.tab === "wa" ? paintWa() : st.tab === "ex" ? paintEx() : st.tab === "circles" ? paintOrgs("circle") : st.tab === "places" ? paintPlaces() : st.tab === "alts" ? paintAlts() : st.tab === "groups" ? paintOrgs("group") : st.tab === "tickets" ? paintTickets() : st.tab === "analyse" ? paintAnalyse() : paintCoaches();
     if (fq) {
       var back = st.body.querySelector('[data-ga-q="' + fq + '"]');
       if (back) { back.focus(); try { back.setSelectionRange(fpos, fpos); } catch (e) {} }
@@ -3310,7 +3409,7 @@
     st = { root: root, body: root.querySelector(".cp-body"), title: root.querySelector(".ga-bar h2"), menu: root.querySelector(".ga-menu"), tabs: root.querySelector(".ga-tabs"),
       tab: tab || "news", seenBefore: lastSeen(), data: null, accounts: [] };
     /* Markierungen an den Reitern brauchen die Daten schon beim Öffnen */
-    setTimeout(function () { if (!st) return; if (!st.reports) loadReports(); if (!st.tickets) loadTickets(); }, 400);
+    setTimeout(function () { if (!st) return; if (!st.reports) loadReports(); if (!st.tickets) loadTickets(); if (!st.insp) loadInspiration(); }, 400);
     root.addEventListener("click", onClick);
     root.addEventListener("change", onChange);
     ["dragover", "dragleave", "drop"].forEach(function (ev) { root.addEventListener(ev, onPlaceDrag); });
