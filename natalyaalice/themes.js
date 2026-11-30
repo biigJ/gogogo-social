@@ -454,8 +454,10 @@
   }
 
   var fontLink = null;
+  /* Theme-Schriften liegen lokal in fonts/fonts.css (alle Familien deklariert, Datei lädt erst bei Bedarf) */
+  var LOCAL_FONTS = true;
   function loadFonts(t) {
-    if (!t || !t.fonts) return;
+    if (LOCAL_FONTS || !t || !t.fonts) return;
     var href = "https://fonts.googleapis.com/css2?" + t.fonts + "&display=swap";
     if (!fontLink) {
       fontLink = document.createElement("link");
@@ -503,7 +505,7 @@
   /* Auswahl: jeder Name in der Headline-Schrift seines Themes (Schriften dafür einmal nachladen) */
   var pickerFonts = null;
   function openPicker() {
-    if (!pickerFonts) {
+    if (!pickerFonts && !LOCAL_FONTS) {
       pickerFonts = document.createElement("link");
       pickerFonts.rel = "stylesheet";
       pickerFonts.href = "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&family=Oswald:wght@600&family=Jost:wght@600&family=Geist:wght@400&family=Inter+Tight:wght@900&family=Monoton&family=Newsreader:wght@500&display=swap";
