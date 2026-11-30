@@ -44,7 +44,10 @@
     ".gin-card__img img{display:block;width:100%;height:100%;object-fit:cover}" +
     ".gin-card__over{position:absolute;left:0;right:0;bottom:0;padding:70px 18px 18px;background:linear-gradient(transparent,rgba(0,0,0,.62));color:#fff}" +
     ".gin-card__over .gin-kicker{margin:0 0 6px;color:rgba(255,255,255,.88)}" +
-    ".gin-card__over h3{margin:0;font:600 30px/1.1 'Playfair Display',Georgia,serif;color:#fff}" +
+    ".gin-card__over h3{margin:0;font:600 30px/1.1 'Playfair Display',Georgia,serif;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+    ".gin-card__over .gin-kicker,.gin-card__over p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}" +
+    ".gin-card__noimg{position:absolute;inset:0;display:grid;place-items:center;font:600 14px/1 Inter,system-ui,sans-serif;opacity:.6}" +
+    ".gin-prev{max-width:300px;margin:4px 0 22px}" +
     ".gin-card__over p{margin:6px 0 0;font:400 16px/1.4 'Playfair Display',Georgia,serif;font-style:italic;color:rgba(255,255,255,.92)}" +
     ".gin-card__film{position:absolute;left:14px;top:14px;padding:6px 10px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font:600 12px/1 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase}" +
     ".gin-card__draft{position:absolute;right:14px;top:14px;padding:6px 10px;border-radius:999px;background:#FFE680;color:#3B2F00;font:700 12px/1 Inter,system-ui,sans-serif}" +
@@ -134,13 +137,24 @@
   function missingFor(d) {
     var out = [];
     if (!String(d.headline || "").trim()) out.push("Überschrift");
+    if (!String(d.besonderheit || "").trim()) out.push("Besonderheit (steht auf der Vorschau)");
     if (!(d.photos || []).filter(Boolean).length) out.push("mindestens ein Foto");
     var n = String(d.editorial || "").trim().length;
     if (n < MIN_TEXT) out.push("Text: " + n + " von " + MIN_TEXT + " Zeichen");
     return out;
   }
   function mine(r) { return !!(r && host.me && String(r.account_id || "") === String(host.me() || "")); }
-  function cover(r) { return (r.photos && r.photos[0]) || r.film_poster || ""; }
+  function cover(r) { return (r.photos || []).filter(Boolean)[0] || r.film_poster || ""; }
+  /* Vorschau-Bild: dieselben Felder wie im Porträt (Foto 1 bzw. Filmbild, Besonderheit, Name, Überschrift).
+     Genutzt in der Liste und als „So sieht Deine Vorschau aus“ im Editor. */
+  function cardImg(r, badges) {
+    var img = cover(r);
+    return '<div class="gin-card__img">' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy" />' : '<span class="gin-card__noimg">Foto fehlt</span>') +
+      (r.film_url ? '<span class="gin-card__film">Film · ' + esc(r.film_sec || 30) + " s</span>" : "") +
+      (badges && !r.published ? '<span class="gin-card__draft">' + esc(STATUS[stOf(r)] || "Entwurf") + "</span>" : "") +
+      '<div class="gin-card__over">' + (String(r.besonderheit || "").trim() ? '<span class="gin-kicker">' + esc(r.besonderheit) + "</span>" : "") +
+      "<h3>" + esc(r.name || "Name") + "</h3>" + (String(r.headline || "").trim() ? "<p>" + esc(r.headline) + "</p>" : "") + "</div></div>";
+  }
   function missing(err) { return /go_inspiration|relation|schema cache|PGRST20/i.test(String((err && err.message) || "")); }
 
   function load() {
@@ -181,14 +195,7 @@
         return;
       }
       list.innerHTML = list0.map(function (r) {
-        var img = cover(r);
-        return '<button type="button" class="gin-card" data-gin-open="' + esc(r.id) + '">' +
-          '<div class="gin-card__img">' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy" />' : "") +
-          (r.film_url ? '<span class="gin-card__film">Film · ' + esc(r.film_sec || 30) + " s</span>" : "") +
-          (r.published ? "" : '<span class="gin-card__draft">' + esc(STATUS[stOf(r)] || "Entwurf") + "</span>") +
-          '<div class="gin-card__over">' + (r.besonderheit ? '<span class="gin-kicker">' + esc(r.besonderheit) + "</span>" : "") +
-          "<h3>" + esc(r.name) + "</h3>" + (r.headline ? "<p>" + esc(r.headline) + "</p>" : "") + "</div></div>" +
-          "</button>";
+        return '<button type="button" class="gin-card" data-gin-open="' + esc(r.id) + '">' + cardImg(r, true) + "</button>";
       }).join("");
       /* Hand wischt 1,5 s links/rechts, sobald die Liste wirklich zu sehen ist (Plus baut die Seite vorher unsichtbar auf),
          jedes Mal beim Öffnen; verschwindet nach dem ersten Wischen. Nur bei mehr als einem Porträt. */
@@ -260,7 +267,7 @@
   }
   var FACT_HINT = {
     ziel: "Was willst Du erreichen?",
-    besonderheit: "Was ist an Dir oder Deinem Weg besonders?",
+    besonderheit: "Kurz, steht auf der Vorschau, z. B. Architektin und Mutter von zwei Kindern",
     voraussetzungen: "Wo hast Du angefangen? Was bringst Du mit?",
     trainingskonzept: "Wie trainierst Du, wie oft, was genau?",
     lifestyle: "Beruf, Familie, Ernährung, Schlaf",
@@ -324,6 +331,30 @@
     });
   }
 
+  /* Film: Länge (s) und Standbild bei 1 s als JPEG-Datei; null, wenn der Browser das Video nicht lesen kann */
+  function filmMeta(file) {
+    return new Promise(function (resolve) {
+      var v = document.createElement("video");
+      var src = URL.createObjectURL(file);
+      var done = function (m) { try { URL.revokeObjectURL(src); } catch (e) {} resolve(m); };
+      var t = setTimeout(function () { done(null); }, 15000);
+      v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = src;
+      v.onerror = function () { clearTimeout(t); done(null); };
+      v.onloadedmetadata = function () { try { v.currentTime = Math.min(1, (v.duration || 2) / 2); } catch (e) { clearTimeout(t); done(null); } };
+      v.onseeked = function () {
+        clearTimeout(t);
+        var sec = isFinite(v.duration) ? Math.round(v.duration) : 0;
+        try {
+          var k = Math.min(1, 1200 / Math.max(v.videoWidth, v.videoHeight));
+          var cv = document.createElement("canvas");
+          cv.width = Math.round(v.videoWidth * k); cv.height = Math.round(v.videoHeight * k);
+          cv.getContext("2d").drawImage(v, 0, 0, cv.width, cv.height);
+          cv.toBlob(function (b) { done({ sec: sec, poster: b ? new File([b], "poster.jpg", { type: "image/jpeg" }) : null }); }, "image/jpeg", 0.85);
+        } catch (e) { done({ sec: sec, poster: null }); }
+      };
+    });
+  }
+
   /* Editor = der Beitrag selbst: Text direkt an seiner Stelle tippen, einfügen oder diktieren, Foto- und Filmrahmen antippen.
      Admins schieben Blöcke mit ↑ ↓, verknüpfen das Profil, geben frei. */
   function edit(r, onChange) {
@@ -367,6 +398,9 @@
         (d.review_note && (stNow === "abgelehnt" || (live && !admin && !r.pending_at)) ? '<p class="gin-note"><b>Rückmeldung:</b> ' + esc(d.review_note) + "</p>" : "") +
         '<article class="gin-art">' + blocks + "</article>" +
         '<div class="gin-body gin-panel">' +
+        "<h2>So sieht Deine Vorschau aus</h2>" +
+        '<p class="gin-hint">Erstes Foto (sonst ein Bild aus dem Film), Besonderheit, Name und Überschrift. Tipp darauf öffnet das ganze Porträt.</p>' +
+        '<div class="gin-prev" data-ge-prev>' + cardImg(d, false) + "</div>" +
         '<details><summary>Notizen zum Film</summary><p class="gin-hint">Für die Planung, erscheinen nicht im Beitrag.</p>' +
         '<label>Mini-Interview<textarea data-p="interview">' + esc(parts.interview) + "</textarea></label>" +
         '<label>Alltag<textarea data-p="alltag">' + esc(parts.alltag) + "</textarea></label>" +
@@ -387,6 +421,14 @@
       e.preventDefault();
       var txt = (e.clipboardData || global.clipboardData).getData("text");
       document.execCommand("insertText", false, txt);
+    });
+    /* Vorschau im Editor wächst beim Tippen mit (Name, Überschrift, Besonderheit) */
+    page.addEventListener("input", function (e) {
+      var k = e.target.getAttribute && e.target.getAttribute("data-ce");
+      if (k !== "name" && k !== "headline" && k !== "besonderheit") return;
+      collect();
+      var pv = page.querySelector("[data-ge-prev]");
+      if (pv) pv.innerHTML = cardImg(d, false);
     });
     page.addEventListener("focusin", function (e) { if (e.target.closest && e.target.closest("[data-ce]")) lastCe = e.target.closest("[data-ce]"); });
     var accTimer = 0;
@@ -413,8 +455,17 @@
       if (!f) return;
       collect();
       if (host.toast) host.toast(isFilm ? "Film wird hochgeladen …" : "Foto wird hochgeladen …");
+      var meta = isFilm ? filmMeta(f) : Promise.resolve(null);
       upload(f, isFilm ? "film" : "photo").then(function (url) {
-        if (isFilm) d.film_url = url;
+        if (isFilm) {
+          d.film_url = url;
+          /* Länge und Standbild für Vorschau (ohne Foto 1) und Film-Hinweis; klappt das nicht, bleibt 30 s ohne Standbild */
+          return meta.then(function (m) {
+            if (!m) return;
+            if (m.sec) d.film_sec = m.sec;
+            if (m.poster) return upload(m.poster, "photo").then(function (pu) { d.film_poster = pu; }, function () {});
+          }).then(function () { paint(); });
+        }
         else { var i = +t.getAttribute("data-ge-photo") || 0; var ph = d.photos.slice(); ph[i] = url; d.photos = ph; }
         paint();
       }).catch(function (err) { GoDialog.alert(String((err && err.message) || "Upload ging nicht")); });
@@ -439,7 +490,7 @@
       if (a === "link") { d.account_id = t.getAttribute("data-id"); d._accName = t.getAttribute("data-name"); if (!d.name) d.name = d._accName; paint(); return; }
       if (a === "unlink") { d.account_id = null; paint(); return; }
       if (a === "rmphoto") { var ph = d.photos.slice(); ph[+t.getAttribute("data-i")] = null; d.photos = ph; paint(); return; }
-      if (a === "rmfilm") { d.film_url = null; paint(); return; }
+      if (a === "rmfilm") { d.film_url = null; d.film_poster = null; d.film_sec = 30; paint(); return; }
       if (a === "delete") {
         GoDialog.confirm("Beitrag über " + (d.name || "diese Person") + " löschen?", { ok: "Löschen", cancel: "Abbrechen" }).then(function (yes) {
           if (!yes) return;
@@ -472,7 +523,8 @@
         account_id: d.account_id || null, name: String(d.name).trim(), headline: d.headline || null,
         ziel: d.ziel || null, besonderheit: d.besonderheit || null, voraussetzungen: d.voraussetzungen || null,
         trainingskonzept: d.trainingskonzept || null, lifestyle: d.lifestyle || null, geschichte: d.geschichte || null,
-        editorial: d.editorial || null, photos: photosClean, film_url: d.film_url || null, layout: d.layout.filter(function (k) { return k !== "film"; }),
+        editorial: d.editorial || null, photos: photosClean, film_url: d.film_url || null,
+        film_poster: d.film_url ? d.film_poster || null : null, film_sec: parseInt(d.film_sec, 10) || 30, layout: d.layout.filter(function (k) { return k !== "film"; }),
         film_parts: { interview: parts.interview || "", alltag: parts.alltag || "", training: parts.training.filter(function (x) { return String(x || "").trim(); }) },
         published: admin ? !!d.published : false, sort: parseInt(d.sort, 10) || 0, updated_at: new Date().toISOString()
       };
