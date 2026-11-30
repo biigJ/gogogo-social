@@ -277,12 +277,14 @@
         if (!opts.need) return;
         var n = list.querySelectorAll("input:checked").length;
         var ok = n === opts.need;
-        okP.textContent = ok ? (opts.ok || "Weiter") : opts.need + " " + (opts.needLabel || "auswählen") + (n > opts.need ? " (" + (n - opts.need) + " zu viel)" : "");
+        okP.textContent = ok ? (opts.ok || "Weiter") : opts.needText || (opts.need + " " + (opts.needLabel || "auswählen") + (n > opts.need ? " (" + (n - opts.need) + " zu viel)" : ""));
         okP.classList.toggle("is-off", !ok);
         okP.setAttribute("aria-disabled", ok ? "false" : "true");
       }
       list.addEventListener("change", needPaint);
       needPaint();
+      /* opts.extra: zusätzlicher Knopf, schließt den Dialog nicht (z. B. Nutzungsbedingungen lesen) */
+      if (opts.extra && opts.extra.label) button(card, opts.extra.label, "", function () { if (opts.extra.onClick) opts.extra.onClick(); });
       var noP = button(card, opts.cancel || "Abbrechen", "god__btn--quiet", function () { close(null); });
       if (opts.step) stepRow(card, okP, noP);
       return null;
