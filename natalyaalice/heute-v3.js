@@ -2793,7 +2793,7 @@
           : canInviteOnDay(day)
     });
     if (stressNote) cardHtml = cardHtml.replace(/(<article class="acc-card[^>]*>)/, stressDone
-      ? '$1<button type="button" class="acc-postit-peek is-ready" data-postit-read="' + esc(ev.id) + '">Dein Mental Upload vorm Workout.</button>'
+      ? '$1<button type="button" class="acc-postit-peek is-ready" data-postit-read="' + esc(ev.id) + '">Notizen von vorm Training</button>'
       : '$1<div class="acc-postit-peek" aria-hidden="true">Öffnet sich nach fertigem Workout</div>');
     /* Stressabbau: ab 1 h vor dem Start klebt ein kleiner Zettel schräg auf dem Bild (nicht bei Schritten) */
     if (!stressNote && mine && stressWindow(ev) && !gDone)
@@ -2813,7 +2813,37 @@
     if (!hasTime(ev)) return true;
     return Date.now() >= new Date(ev.starts_at).getTime() - 3600000;
   }
-  function postitOf(id) { var o = postits()[String(id)]; return o && o.text ? o : null; }
+  /* nur ungelesene Zettel hängen am Event; gelesene bleiben für die Liste unter Plus */
+  function postitOf(id) { var o = postits()[String(id)]; return o && o.text && !o.read ? o : null; }
+  /* Datenbank (go-postits.sql): dauerhaft, geräteübergreifend, nur für einen selbst. localStorage bleibt der schnelle Speicher fürs Malen */
+  var UUID_RE = /^[0-9a-f-]{36}$/i;
+  function postitUp(id, o) {
+    if (!me() || !UUID_RE.test(String(id))) return;
+    if (!o) {
+      rest("go_postits?account_id=eq." + encodeURIComponent(me()) + "&event_id=eq." + encodeURIComponent(id), { method: "DELETE", prefer: "return=minimal" }).catch(function () {});
+      return;
+    }
+    rest("go_postits?on_conflict=account_id,event_id", {
+      method: "POST", prefer: "resolution=merge-duplicates,return=minimal",
+      body: { account_id: me(), event_id: String(id), text: o.text, created_at: o.at || new Date().toISOString(), read_at: o.read || null }
+    }).catch(function () {});
+  }
+  /* einmal je Start: Zettel aus der Datenbank holen (anderes Gerät), lokale ohne Eintrag hochladen */
+  function syncPostits() {
+    if (state.piSynced || !me()) return;
+    state.piSynced = true;
+    rest("go_postits?account_id=eq." + encodeURIComponent(me()) + "&select=event_id,text,created_at,read_at&order=created_at.desc&limit=200").then(function (rows) {
+      var o = postits(), seen = {}, changed = false;
+      (rows || []).forEach(function (r) {
+        seen[r.event_id] = true;
+        var cur = o[r.event_id];
+        var next = { text: r.text, at: r.created_at, read: r.read_at || null };
+        if (!cur || cur.text !== next.text || !!cur.read !== !!next.read) { o[r.event_id] = next; changed = true; }
+      });
+      Object.keys(o).forEach(function (k) { if (!seen[k] && o[k] && o[k].text) postitUp(k, o[k]); });
+      if (changed) { savePostits(o); render(); }
+    }).catch(function () { state.piSynced = false; });
+  }
   function postitCss() {
     if (document.getElementById("postit-css")) return;
     var st = document.createElement("style");
@@ -2851,15 +2881,16 @@
       if (t) o[String(id)] = { text: t, at: new Date().toISOString() };
       else delete o[String(id)];
       savePostits(o);
+      postitUp(id, o[String(id)] || null);
       wrap.remove();
       render();
       if (then) then();
     });
   }
-  /* Event abgeschlossen (auch die eigene Einheit beim Gruppentraining): Zettel mittig öffnen, „Alles klar“ schließt und löscht */
+  /* Event abgeschlossen (auch die eigene Einheit beim Gruppentraining): Zettel mittig öffnen, „Alles klar“ schließt und legt ihn ab (Liste unter Plus) */
   function readPostit(hit) {
     var note = postits()[String(hit)];
-    if (!note) return;
+    if (!note || !note.text) return;
     postitCss();
     var wrap = document.createElement("div");
     wrap.className = "pi-wrap";
@@ -2869,7 +2900,7 @@
     wrap.addEventListener("click", function (e) {
       if (!e.target.closest("[data-pi-ok]")) return;
       var o2 = postits();
-      delete o2[hit];
+      if (o2[hit]) { o2[hit].read = new Date().toISOString(); postitUp(hit, o2[hit]); }
       savePostits(o2);
       wrap.remove();
       render();
@@ -3797,6 +3828,7 @@
   }
 
   function render() {
+    if (!state.piSynced && stressActive()) syncPostits();
     try { renderFeed(); } catch (eR) {
       if (global.GoUsage && GoUsage.error) GoUsage.error("render " + (eR && eR.message), "heute-v3.js", String((eR && eR.stack || "").match(/heute-v3\.js[^:]*:(\d+)/) ? RegExp.$1 : ""));
       throw eR;
@@ -7482,7 +7514,25 @@
       .concat(list.filter(function (e) { return e.status !== "erledigt"; }).sort(by));
   }
 
+  /* Plus → Stressabbau: alle Zettel, neueste zuerst, mit Eventtitel */
+  function postitList() {
+    var o = postits();
+    var list = Object.keys(o).filter(function (k) { return o[k] && o[k].text; }).map(function (k) {
+      var ev = evById(k);
+      return { id: k, text: o[k].text, at: o[k].at || "", read: !!o[k].read, title: ev ? ev.title || "" : "" };
+    }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
+    var miss = list.filter(function (x) { return !x.title && UUID_RE.test(x.id); }).map(function (x) { return x.id; });
+    if (!miss.length) return Promise.resolve(list);
+    return rest("events?id=in.(" + miss.join(",") + ")&select=id,title").then(function (rows) {
+      var t = {};
+      (rows || []).forEach(function (r) { t[r.id] = r.title; });
+      list.forEach(function (x) { if (!x.title && t[x.id]) x.title = t[x.id]; });
+      return list;
+    }).catch(function () { return list; });
+  }
   global.HeuteAccountability = {
+    postitList: function () { syncPostits(); return postitList(); },
+    syncPostits: function () { state.piSynced = false; syncPostits(); },
     notifyChange: function (ev, text) { return ev && ev.id ? notifyChange(ev, text).catch(function () { return 0; }) : Promise.resolve(0); },
     install: install,
     refresh: refresh,
