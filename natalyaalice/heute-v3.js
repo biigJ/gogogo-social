@@ -2036,13 +2036,15 @@
     var m = trackMode(ev);
     if (m === "steps") return { title: "Wie viele Schritte hast Du heute gemacht?", placeholder: "Notiz (optional)",
       metrics: [{ key: "steps", label: "Schritte", ph: "z. B. 8500", unit: "Schritte", required: true }] };
-    if (m === "cardio") return { title: title || "Wie weit, wie lange?", placeholder: "Wie war es? (optional)",
+    if (m === "cardio") return { title: title || evName(ev), placeholder: "Wie war es? (optional)",
       metrics: [{ key: "km", label: "Strecke", ph: "km", unit: "km" }, { key: "min", label: "Dauer", ph: "Minuten", unit: "min" }] };
-    if (m === "ask") return { title: title || "Wie lange warst Du dabei?", placeholder: "Wie war es? (optional)",
+    if (m === "ask") return { title: title || evName(ev), placeholder: "Wie war es? (optional)",
       metrics: [{ key: "min", label: "Dauer", ph: "Minuten", unit: "min" }] };
-    return { title: title || "Schreib, wie es war", placeholder: "Wie war es?" };
+    return { title: title || evName(ev), placeholder: "Wie war es?" };
   }
   /* prefill: { min } aus Stoppuhr/Timer → Feld „Dauer“ ist schon ausgefüllt */
+  /* Überschrift im Erledigt-Dialog: der Name des Events */
+  function evName(ev) { return String((ev && ev.title) || "Training").replace(/^[^A-Za-zÄÖÜäöü0-9]+\s*/, "") || "Training"; }
   function logEvent(ev, title, prefill) { openDoneModal(ev.id, trackOpts(ev, title, prefill)); }
 
   var SPONTAN_BTN =
@@ -4286,7 +4288,7 @@
     if (photo) photo.value = "";
     var fileLabel = $("acc-done-file-label");
     if (fileLabel) {
-      fileLabel.textContent = "Datei auswählen";
+      fileLabel.textContent = "Foto auswählen";
       fileLabel.classList.remove("is-picked");
     }
   }
@@ -5756,7 +5758,7 @@
     var dOv = dayKey(ev.starts_at), tOv = todayIso();
     var whenOv = dOv === tOv ? "heute" : dOv < tOv ? "gestern" : "";
     openDoneModal(ev.id, Object.assign(trackOpts(ev), {
-      title: (ev.title || "Training") + (whenOv ? " " + whenOv : "") + ": wie war es?",
+      title: evName(ev),
       placeholder: "Gestartet und nach 90 Minuten automatisch beendet. Kurz notieren oder Abbrechen."
     }));
   }
@@ -7298,7 +7300,7 @@
         onFinish: function (eventId, title, minutes) {
           if (!eventId) return;
           var pre = minutes ? { min: minutes } : null;
-          var go = function () { var evT = evById(eventId); if (evT) logEvent(evT, pre ? "Geschafft: wie weit?" : "Geschafft: wie weit, wie lange?", pre); else openDoneModal(eventId, { title: "Geschafft", placeholder: "Wie war es?" }); };
+          var go = function () { var evT = evById(eventId); if (evT) logEvent(evT, null, pre); else openDoneModal(eventId, { title: "Geschafft", placeholder: "Wie war es?" }); };
           if ((state.events || []).some(function (e) { return String(e.id) === String(eventId); })) go();
           else refresh().then(go, go);
         }
@@ -7382,7 +7384,7 @@
             label.textContent = file.name || "Datei gewählt";
             label.classList.add("is-picked");
           } else {
-            label.textContent = "Datei auswählen";
+            label.textContent = "Foto auswählen";
             label.classList.remove("is-picked");
           }
         });
