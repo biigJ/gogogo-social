@@ -269,52 +269,124 @@
         });
       var recBox = el.querySelector("[data-gf-recs]");
       if (recBox) loadRecipes().then(function (list) {
-        recBox.innerHTML = list.slice(0, 8).map(function (r, i) { return '<button type="button" class="gfood__rec" data-gf-rec="' + i + '">' + esc(r.text) + "</button>"; }).join("");
-      });
+        recBox.innerHTML = list.slice(0, 8).map(function (r, i) { return '<button type="button" class="gfood__rec" data-gf-rec="' + i + '">' + esc(recLabel(r)) + "</button>"; }).join("");
+      }).catch(function () {});
       var first = el.querySelector(isMove ? '[data-f="min"]' : '[data-f="text"]');
       if (first && !cur.id) setTimeout(function () { try { first.focus(); } catch (eF) {} }, 120);
     });
   }
 
-  /* ---------- Meine Rezepte: wächst aus den eigenen Mahlzeiten (gleicher Text = ein Rezept) ---------- */
+  /* ---------- Meine Rezepte (go-food-recipes.sql) ----------
+   * Wachsen aus den eigenen Mahlzeiten (gleicher Text = ein Rezept). go_food_recipes hält, was der Nutzer ändert:
+   * Name, Zutaten, kcal, entfernt (hidden) und selbst angelegte Rezepte (key leer). */
   var recipeCache = null;
   function recKey(t) { return String(t || "").toLowerCase().replace(/[.,;!]+$/g, "").replace(/\s+/g, " ").trim(); }
+  function recLabel(r) { return r.name || r.text; }
   function loadRecipes() {
-    return rest("go_food_log?account_id=eq." + encodeURIComponent(me()) + "&kind=eq.meal&select=title,text,kcal,day,created_at&order=created_at.desc&limit=500").then(function (rows) {
-      var by = {}, list = [];
-      (rows || []).forEach(function (l) {
+    var id = encodeURIComponent(me());
+    return Promise.all([
+      rest("go_food_log?account_id=eq." + id + "&kind=eq.meal&select=title,text,kcal,day,created_at&order=created_at.desc&limit=500").catch(function () { return []; }),
+      rest("go_food_recipes?account_id=eq." + id + "&select=*&order=updated_at.desc").catch(function () { return []; })
+    ]).then(function (r) {
+      var cnt = {}, first = {}, rows = r[1] || [], list = [], covered = {};
+      (r[0] || []).forEach(function (l) {
         var k = recKey(l.text);
         if (!k) return;
-        if (!by[k]) { by[k] = { text: String(l.text).trim(), kcal: Math.round(Number(l.kcal || 0)), meal: l.title || "", n: 0, last: l.day }; list.push(by[k]); }
-        by[k].n++;
+        cnt[k] = (cnt[k] || 0) + 1;
+        if (!first[k]) first[k] = l;
+      });
+      rows.forEach(function (row) {
+        var tk = recKey(row.text);
+        if (row.key) covered[row.key] = 1;
+        if (tk) covered[tk] = 1;
+        if (row.hidden) return;
+        var n = (row.key ? cnt[row.key] || 0 : 0) + (tk && tk !== row.key ? cnt[tk] || 0 : 0);
+        var src = first[row.key] || first[tk] || {};
+        list.push({ id: row.id, key: row.key || "", name: row.name || "", text: row.text || src.text || "", kcal: row.kcal != null ? row.kcal : Math.round(Number(src.kcal || 0)), meal: row.meal || src.title || "", n: n, last: src.day || String(row.updated_at || "").slice(0, 10) });
+      });
+      Object.keys(first).forEach(function (k) {
+        if (covered[k]) return;
+        var l = first[k];
+        list.push({ id: null, key: k, name: "", text: String(l.text).trim(), kcal: Math.round(Number(l.kcal || 0)), meal: l.title || "", n: cnt[k], last: l.day });
       });
       list.sort(function (a, b) { return b.n - a.n || String(b.last).localeCompare(String(a.last)); });
       recipeCache = list;
       return list;
-    }).catch(function () { recipeCache = []; return []; });
+    });
+  }
+  function saveRecipe(r, patch) {
+    var body = Object.assign({ updated_at: new Date().toISOString() }, patch);
+    if (r.id) return rest("go_food_recipes?id=eq." + encodeURIComponent(r.id), { method: "PATCH", prefer: "return=minimal", body: body });
+    return rest("go_food_recipes", { method: "POST", prefer: "return=minimal", body: Object.assign({ account_id: me(), key: r.key || "", name: r.name || "", text: r.text || "", meal: r.meal || "", kcal: r.kcal || null }, body) });
+  }
+  function recipeForm(r) {
+    return new Promise(function (resolve) {
+      r = r || {};
+      sheet('<h2 class="gfood__title">' + (r.text ? "Rezept bearbeiten" : "Neues Rezept") + "</h2>" +
+        '<p class="gfood__sub">Zutaten mit Mengen helfen beim Schätzen. kcal leer = geschätzt.</p>' +
+        '<div class="gfood-form"><label>Name<input data-f="name" type="text" maxlength="80" placeholder="z. B. Overnight Oats" value="' + esc(r.name || "") + '" /></label>' +
+        '<div class="gfood__two"><label>Mahlzeit<select data-f="meal">' + MEALS.map(function (m) { return "<option" + (m === r.meal ? " selected" : "") + ">" + esc(m) + "</option>"; }).join("") + "</select></label>" +
+        '<label>kcal<input data-f="kcal" type="text" inputmode="numeric" value="' + esc(r.kcal || "") + '" /></label></div>' +
+        '<label>Zutaten<textarea data-f="text" maxlength="1000" placeholder="z. B. 60 g Haferflocken, 150 g Skyr, 100 g Beeren">' + esc(r.text || "") + "</textarea></label></div>" +
+        '<div class="gfood__btns"><button type="button" class="gfood__btn" data-gf-cancel>Abbrechen</button><button type="button" class="gfood__btn is-dark" data-gf-save>Speichern</button></div>',
+        function (e, root) {
+          var t = e.target.closest && e.target.closest("[data-gf-cancel],[data-gf-save]");
+          if (!t) return;
+          if (t.hasAttribute("data-gf-cancel")) { root.remove(); resolve(null); return; }
+          var v = function (k) { var i = root.querySelector('[data-f="' + k + '"]'); return i ? String(i.value || "").trim() : ""; };
+          var text = v("text");
+          if (!text) { root.querySelector('[data-f="text"]').focus(); return; }
+          var meal = v("meal");
+          var kcal = Math.round(Number(v("kcal").replace(",", ".")) || 0) || (host.estimate ? host.estimate(text, meal).kcal || 0 : 0);
+          root.remove();
+          resolve({ name: v("name").slice(0, 80), meal: meal, text: text.slice(0, 1000), kcal: kcal || null });
+        });
+    });
+  }
+  function logRecipe(r) {
+    var at = nowHHMM();
+    var meal = r.meal && MEALS.indexOf(r.meal) >= 0 ? r.meal : "Mittagessen";
+    return GoDialog.confirm(meal + " heute um " + at + " eintragen?", { body: recLabel(r) + (r.name ? "\n" + r.text : "") + "\n~" + fmt(r.kcal) + " kcal", ok: "Eintragen", cancel: "Abbrechen" }).then(function (y) {
+      if (!y) return false;
+      var est = host.estimate ? host.estimate(r.text, meal) : {};
+      return rest("go_food_log", { method: "POST", prefer: "return=minimal", body: { account_id: me(), day: todayIso(), kind: "meal", at: at, title: meal, text: r.text, kcal: r.kcal || est.kcal || 0, protein: est.protein || null, carbs: est.carbs || null, fat: est.fat || null } })
+        .then(function () { toast("Eingetragen"); notifyChange(); return true; });
+    });
   }
   function openRecipes() {
     loadRecipes().then(function (list) {
       var rows = list.map(function (r, i) {
-        return '<button type="button" class="wr-dayrow" data-gf-use="' + i + '"><div class="wr-dayrow__mid"><div class="gfood__row"><span class="gfood__t">' + esc(r.text) + "</span><small>" + fmt(r.kcal) + " kcal</small></div>" +
-          '<span class="gfood__txt">' + esc((r.meal ? r.meal + " · " : "") + r.n + "× gegessen") + "</span></div><span></span></button>";
+        return '<button type="button" class="wr-dayrow" data-gf-use="' + i + '"><div class="wr-dayrow__mid"><div class="gfood__row"><span class="gfood__t">' + esc(recLabel(r)) + "</span><small>" + fmt(r.kcal) + " kcal</small></div>" +
+          '<span class="gfood__txt">' + esc((r.name ? r.text + " · " : "") + (r.meal ? r.meal + " · " : "") + (r.n ? r.n + "× gegessen" : "noch nicht gegessen")) + "</span></div><span></span></button>";
       }).join("");
-      sheet('<h2 class="gfood__title">Meine Rezepte</h2><p class="gfood__sub">Wächst mit jeder Mahlzeit, die Du einträgst. Tippen trägt sie heute ein.</p>' +
-        '<div class="wr-days wr-days--all">' + (rows || '<p class="gfood__note">Noch leer. Trag Deine erste Mahlzeit ein.</p>') + "</div>" + closeBtn(), function (e, root) {
+      sheet('<h2 class="gfood__title">Meine Rezepte</h2><p class="gfood__sub">Wächst mit jeder Mahlzeit, die Du einträgst. Tippen zum Eintragen, Bearbeiten oder Entfernen.</p>' +
+        '<div class="gfood__btns" style="margin:0 0 12px"><button type="button" class="gfood__btn is-dark is-wide" data-gf-rec-new>+ Rezept anlegen</button></div>' +
+        '<div class="wr-days wr-days--all">' + (rows || '<p class="gfood__note">Noch leer. Trag Deine erste Mahlzeit ein oder leg ein Rezept an.</p>') + "</div>" + closeBtn(), function (e, root) {
+        var reopen = function () { root.remove(); openRecipes(); };
+        if (e.target.closest && e.target.closest("[data-gf-rec-new]")) {
+          recipeForm({}).then(function (v) { if (v) saveRecipe({}, v).then(function () { toast("Rezept gespeichert"); reopen(); }).catch(fail); });
+          return;
+        }
         var u = e.target.closest && e.target.closest("[data-gf-use]");
         if (!u) return;
         var r = list[Number(u.getAttribute("data-gf-use"))];
         if (!r) return;
-        var at = nowHHMM();
-        var meal = r.meal && MEALS.indexOf(r.meal) >= 0 ? r.meal : "Mittagessen";
-        GoDialog.confirm(meal + " heute um " + at + " eintragen?", { body: r.text + " · " + fmt(r.kcal) + " kcal", ok: "Eintragen", cancel: "Abbrechen" }).then(function (y) {
-          if (!y) return;
-          var est = host.estimate ? host.estimate(r.text, meal) : {};
-          rest("go_food_log", { method: "POST", prefer: "return=minimal", body: { account_id: me(), day: todayIso(), kind: "meal", at: at, title: meal, text: r.text, kcal: r.kcal || est.kcal || 0, protein: est.protein || null, carbs: est.carbs || null, fat: est.fat || null } })
-            .then(function () { root.remove(); toast("Eingetragen"); notifyChange(); }).catch(fail);
+        GoDialog.choose(recLabel(r), [{ label: "Heute eintragen", value: "log" }, { label: "Bearbeiten", value: "edit" }, { label: "Aus Meine Rezepte entfernen", value: "del" }], { sub: fmt(r.kcal) + " kcal" + (r.n ? " · " + r.n + "× gegessen" : "") }).then(function (act) {
+          if (act === "log") { logRecipe(r).then(function (ok) { if (ok) reopen(); }).catch(fail); return; }
+          if (act === "edit") {
+            recipeForm(r).then(function (v) { if (v) saveRecipe(r, v).then(function () { toast("Rezept gespeichert"); reopen(); }).catch(fail); });
+            return;
+          }
+          if (act === "del") {
+            GoDialog.confirm("„" + recLabel(r).slice(0, 40) + "“ aus Meine Rezepte entfernen?", { body: "Deine eingetragenen Mahlzeiten bleiben.", ok: "Entfernen", cancel: "Abbrechen" }).then(function (y) {
+              if (!y) return;
+              var req = r.id && !r.key ? rest("go_food_recipes?id=eq." + encodeURIComponent(r.id), { method: "DELETE", prefer: "return=minimal" }) : saveRecipe(r, { hidden: true });
+              req.then(function () { toast("Entfernt"); reopen(); }).catch(fail);
+            });
+          }
         });
       });
-    });
+    }).catch(function (err) { fail(err); });
   }
 
   /* ---------- Wochenplan (Layout „Tage bearbeiten“) ---------- */
