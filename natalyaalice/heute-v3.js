@@ -7000,18 +7000,21 @@
     /* erstes Mal: nur Nachrichten der letzten 24 Stunden */
     if (!seen) seen = new Date(Date.now() - 86400000).toISOString();
     var fresh = (list || []).filter(function (x) {
-      return x && /^(reply|evcomment|kreismsg)$/.test(x.kind) && String(x.created_at || "") > seen;
+      return x && /^(reply|evcomment|kreismsg|friend)$/.test(x.kind) && String(x.created_at || "") > seen;
     });
     if (!fresh.length) return;
+    /* Freundschaftsanfrage zuerst und eigens: mittig beim Öffnen, Ansehen → Annehmen/Ablehnen */
+    var fr = fresh.filter(function (y) { return y.kind === "friend"; })[0];
+    if (fr) fresh = [fr].concat(fresh.filter(function (y) { return y !== fr; }));
     try { localStorage.setItem(msgPopSeenKey(), String(fresh[0].created_at)); } catch (e2) {}
     var x = fresh[0];
     var body = heartLabel(x) + (fresh.length > 1 ? "\n\n+ " + (fresh.length - 1) + " weitere" : "");
     /* kurz nach dem Öffnen, nicht erst nach Sekunden */
     setTimeout(function () {
       if (document.querySelector(".god, .hl-wrap")) { try { localStorage.setItem(msgPopSeenKey(), seen); } catch (e3) {} state.msgPopDone = false; return; }
-      GoDialog.confirm("Neue Nachricht", { body: body, ok: "Ansehen", cancel: "Später" }).then(function (yes) {
+      GoDialog.confirm(x.kind === "friend" ? "Freundschaftsanfrage" : "Neue Nachricht", { body: body, ok: "Ansehen", cancel: "Später", photo: x.photo || "" }).then(function (yes) {
         if (!yes) return;
-        if (fresh.length > 1) { onReplyHeart(); return; }
+        if (fresh.length > 1 && x.kind !== "friend") { onReplyHeart(); return; }
         try { localStorage.setItem(replySeenKey(), String(x.created_at)); } catch (e4) {}
         paintReplyHeart();
         if (typeof x.open === "function") x.open();

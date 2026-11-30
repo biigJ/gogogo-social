@@ -14,6 +14,11 @@
 
   var NEWS = [
     {
+      key: "news:2026-11-30-friend-browse",
+      at: "2026-11-30T06:30:00Z",
+      text: "Community → Meine Freunde in der quadratischen Ansicht: waagerecht durch Deine Freunde wischen. Suchen → Meine Orte zeigt Leute an Deinen Orten, die gefunden werden wollen."
+    },
+    {
       key: "news:2026-11-29-stoppuhr",
       at: "2026-11-29T20:00:00Z",
       text: "Ausdauer: Start bietet jetzt auch eine Stoppuhr. Stopp tragen die Minuten ein, Du gibst nur noch die Strecke an."
