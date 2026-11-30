@@ -1,6 +1,13 @@
 (function () {
   var el = document.getElementById("legal-back");
   if (!el) return;
+  /* in der App eingebettet (Nutzungsbedingungen im Zustimmungsdialog): ohne Zurück und ohne Links unten, Schließen kommt von der App */
+  if (/[?&]embed=1\b/.test(location.search)) {
+    el.remove();
+    var nav = document.querySelector(".legal__nav");
+    if (nav) nav.remove();
+    return;
+  }
   var loggedIn = false;
   try {
     var account = JSON.parse(localStorage.getItem("gogogo_go_account") || "null");

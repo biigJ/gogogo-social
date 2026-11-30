@@ -6949,6 +6949,9 @@
     .go-coach-rating { margin: 4px 0 12px; }
     .profile-report { display: block; margin: 28px auto 8px; padding: 6px 10px; border: 0; background: none; color: inherit; opacity: .55; font: 500 13px/1.2 Inter, system-ui, sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
     .profile-report[hidden] { display: none; }
+    .legal-sheet { position: fixed; inset: 0; z-index: 10070; display: flex; flex-direction: column; background: #F3EEE4; padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); }
+    .legal-sheet iframe { flex: 1; width: 100%; border: 0; background: #F3EEE4; }
+    .legal-sheet__close { flex: none; margin: 10px 20px 14px; min-height: 48px; border: 0; border-radius: 999px; background: #2A2118; color: #F3EEE4; font: 600 16px/1 Inter, system-ui, sans-serif; cursor: pointer; }
     /* Meine Freunde, Quadrat: waagerechte Reihe statt Stapel (kein fester Stapel-Rahmen) */
     .friend-wallet.is-browse { height: auto !important; overflow: visible !important; scroll-snap-type: none !important; }
     /* Plus → Stressabbau: Zettel-Liste */
@@ -9200,7 +9203,7 @@
   <script src="/natalyaalice/coach-reviews.js?v=gcr-7"></script>
   <script src="/natalyaalice/coach-browse.js?v=gcb-4"></script>
   <script src="/natalyaalice/friend-browse.js?v=gfb-5"></script>
-  <script src="/natalyaalice/go-dialog.js?v=dlg-35"></script>
+  <script src="/natalyaalice/go-dialog.js?v=dlg-36"></script>
   <script src="/natalyaalice/go-usage.js?v=gus-5"></script>
   <script src="/natalyaalice/go-messages.js?v=msg-41"></script>
   <script src="/natalyaalice/go-onboarding.js?v=gob-5"></script>
@@ -29091,11 +29094,20 @@
         }).catch(function () {});
       });
       /* Auffindbar über Orte: nur mit Haken (Zustimmung + Nutzungsbedingungen), Zeitpunkt in findable_consent_at */
+      /* Rechtstext über dem Dialog lesen und wieder schließen (Dialog bleibt offen) */
+      function openLegalSheet(url) {
+        var wrap = document.createElement("div");
+        wrap.className = "legal-sheet";
+        wrap.innerHTML = '<iframe title="Nutzungsbedingungen" src="' + url + '"></iframe><button type="button" class="legal-sheet__close">Schließen</button>';
+        wrap.querySelector("button").addEventListener("click", function () { wrap.remove(); });
+        document.body.appendChild(wrap);
+      }
       function askFindableConsent() {
         if (!window.GoDialog) return Promise.resolve(false);
         return GoDialog.pick("Über meine Orte auffindbar", [
-          { value: "ok", label: "Ich bin einverstanden, dass andere gogogo Nutzer mich mit Foto, Name, Ziel, Über mich und meinen Orten finden und mir eine Freundschaftsanfrage schicken können. Die Nutzungsbedingungen (gogogo.social/nutzungsbedingungen) und die Datenschutzhinweise (gogogo.social/datenschutz) habe ich gelesen." }
-        ], { ok: "Auffindbar sein", need: 1, needLabel: "Haken setzen", cancel: "Abbrechen" }).then(function (v) { return !!(v && v.length); });
+          { value: "ok", label: "Ich bin einverstanden, dass andere gogogo Nutzer mich mit Foto, Name, Ziel, Über mich und meinen Orten finden und mir eine Freundschaftsanfrage schicken können. Die Nutzungsbedingungen und die Datenschutzhinweise habe ich gelesen." }
+        ], { ok: "Bestätige", need: 1, needText: "Bestätige", cancel: "Abbrechen",
+          extra: { label: "Nutzungsbedingungen", onClick: function () { openLegalSheet("/nutzungsbedingungen/?embed=1"); } } }).then(function (v) { return !!(v && v.length); });
       }
       function setOrteFindable(on) {
         if (!sessionAccount || profileOrte.findable === on) return;
