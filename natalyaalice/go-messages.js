@@ -14,6 +14,11 @@
 
   var NEWS = [
     {
+      key: "news:2026-11-30-chat-liste",
+      at: "2026-11-30T18:00:00Z",
+      text: "Chat neu sortiert: Filter oben (Ungelesen, Personen, Kreise), neue Nachrichten mit rotem Punkt."
+    },
+    {
       key: "news:2026-11-30-chat-events",
       at: "2026-11-30T17:00:00Z",
       text: "Kommentare unter Events stehen jetzt auch im Chat mit der Person, mit Event-Name und Foto. Antwort im Chat landet wieder unter dem Event."
