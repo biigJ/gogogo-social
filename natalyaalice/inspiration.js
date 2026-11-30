@@ -326,13 +326,7 @@
         parts.training.slice(0, 3).map(function (t, i) { return "<label>Trainingsszene " + (i + 1) + '<textarea data-pt="' + i + '">' + esc(t) + "</textarea></label>"; }).join("") +
         "</details>" +
         (admin
-          ? "<h2>Verwaltung</h2>" +
-            '<label>Profil verknüpfen<input type="text" data-acc-q placeholder="Vorname oder Nickname suchen" /></label>' +
-            '<p class="gin-hint">' + (d.account_id ? "Verknüpft: " + esc(d._accName || d.name || d.account_id) + ' · <a href="#" data-ge="unlink">lösen</a>' : "Noch nicht verknüpft. Dann kann der Film später auch in der Freundessuche laufen.") + "</p>" +
-            '<div class="gin-row" data-acc-res></div>' +
-            '<label class="gin-check"><input type="checkbox" data-ge-pub' + (d.published ? " checked" : "") + " /> Veröffentlicht, für alle sichtbar</label>" +
-            '<label>Reihenfolge in der Liste (kleine Zahl steht oben)<input type="text" inputmode="numeric" data-ge-sort value="' + esc(d.sort || 0) + '" /></label>' +
-            (r && stNow === "eingereicht" ? '<div class="gin-row"><button type="button" class="gin-btn is-dark gin-cta" data-ge="approve">Freigeben</button><button type="button" class="gin-btn" data-ge="reject">Ablehnen</button></div>' : "")
+          ? '<p class="gin-hint">Freigeben, Ablehnen, Profil verknüpfen und Reihenfolge: Profil → Admin → Inspiration.</p>'
           : '<div class="gin-row"><button type="button" class="gin-btn is-dark gin-wide gin-cta" data-ge="submit">' + (stNow === "eingereicht" ? "Erneut einreichen" : "Zur Prüfung einreichen") + "</button></div>") +
         (r ? '<div class="gin-row"><button type="button" class="gin-btn" data-ge="delete">Beitrag löschen</button></div>' : "") +
         "</div>";
@@ -431,11 +425,9 @@
         film_parts: { interview: parts.interview || "", alltag: parts.alltag || "", training: parts.training.filter(function (x) { return String(x || "").trim(); }) },
         published: admin ? !!d.published : false, sort: parseInt(d.sort, 10) || 0, updated_at: new Date().toISOString()
       };
-      if (admin) body.status = d.published ? "veroeffentlicht" : (d.status === "veroeffentlicht" ? "entwurf" : d.status || "entwurf");
+      if (admin) { body.published = !!d.published; body.status = d.published ? "veroeffentlicht" : d.status || "entwurf"; delete body.account_id; delete body.sort; if (!r) { body.account_id = null; body.sort = 0; } }
       else { body.account_id = host.me(); body.status = submitting ? "eingereicht" : (d.status === "eingereicht" ? "eingereicht" : "entwurf"); delete body.sort; }
-      var ask = admin && d.published && !(r && r.published)
-        ? GoDialog.confirm("Beitrag für alle veröffentlichen?", { ok: "Veröffentlichen", cancel: "Abbrechen" })
-        : submitting
+      var ask = submitting
         ? GoDialog.confirm("Zur Prüfung einreichen?", { body: "Wir schauen uns Deinen Beitrag an, bearbeiten ihn bei Bedarf und geben ihn frei.", ok: "Einreichen", cancel: "Abbrechen" })
         : Promise.resolve(true);
       ask.then(function (yes) {
@@ -482,6 +474,16 @@
       var r = (rows || []).filter(function (x) { return String(x.id) === String(id); })[0];
       if (r) openPage(r); else host.rest("go_inspiration?id=eq." + encodeURIComponent(id) + "&select=*").then(function (x) { if (x && x[0]) openPage(x[0]); });
     },
-    forAccount: forAccount
+    forAccount: forAccount,
+    /* Admin-Reiter Inspiration: Beitrag im Editor öffnen */
+    create: function (done) { if (host) edit(null, done); },
+    edit: function (id, done) {
+      if (!host) return;
+      host.rest("go_inspiration?id=eq." + encodeURIComponent(id) + "&select=*").then(function (x) { if (x && x[0]) edit(x[0], done); });
+    },
+    view: function (id) {
+      if (!host) return;
+      host.rest("go_inspiration?id=eq." + encodeURIComponent(id) + "&select=*").then(function (x) { if (x && x[0]) openPage(x[0]); });
+    }
   };
 })(window);
