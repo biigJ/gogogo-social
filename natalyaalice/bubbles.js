@@ -388,7 +388,9 @@
       up.then(function (url) {
         var ex = { media_url: url || "", media_kind: media ? media.kind : "", reply_to: draft.reply ? draft.reply.id : "" };
         return tgt && tgt.send ? tgt.send(t, ex) : post(t, ex);
-      }).then(function () {
+      }).then(function (ok) {
+        /* false: abgebrochen (z. B. @Name nicht gefunden) → Text bleibt stehen */
+        if (ok === false) return;
         inp.value = "";
         fit();
         paintMirror();

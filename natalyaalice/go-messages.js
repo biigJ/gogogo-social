@@ -14,6 +14,11 @@
 
   var NEWS = [
     {
+      key: "news:2026-11-30-chat-coach",
+      at: "2026-11-30T16:00:00Z",
+      text: "Chat: Mit Deinem Coach gibt es nur noch einen Faden, Direkt- und Coaching-Nachrichten zusammen. @Name, der zu niemandem passt, geht nicht mehr still an alle."
+    },
+    {
       key: "news:2026-11-30-inspiration",
       at: "2026-11-30T07:00:00Z",
       text: "Neu unter Plus: Inspiration. Porträts von Menschen aus der Community mit kurzem Film, Fotos und Geschichte."
