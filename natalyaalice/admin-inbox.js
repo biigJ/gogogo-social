@@ -377,7 +377,7 @@
           (img ? '<img class="ga-face" src="' + esc(img) + '" alt="" style="border-radius:8px" />' : '<span class="ga-face" style="border-radius:8px">' + esc(String(r.name || "?").slice(0, 1)) + "</span>") +
           '<div class="ga-copy"><p><b>' + esc(r.headline || r.name || "?") + "</b></p>" +
           '<span class="ga-when">' + esc(INSP_ST[r.status] || r.status) + (r.headline ? " · " + esc(r.name) : "") + (r.film_url ? " · Film" : "") + " · " + esc(when(r.updated_at)) +
-          " · Profil: " + (acc ? esc(acc.name || acc.nickname || "") : "nicht verknüpft") + "</span>" +
+          " · Profil: " + (acc ? esc(acc.name || "") + (acc.nickname ? " @" + esc(acc.nickname) : "") : "nicht verknüpft") + "</span>" +
           (r.status === "abgelehnt" && r.review_note ? '<span class="ga-msg">Begründung: ' + esc(r.review_note) + "</span>" : "") +
           '<div class="ga-acts" style="margin-top:8px;flex-wrap:wrap">' +
           b("open", r.id, "Öffnen") + b("edit", r.id, "Bearbeiten") +
