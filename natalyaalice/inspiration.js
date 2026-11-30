@@ -315,6 +315,7 @@
       page.innerHTML = '<div class="gin-page__bar"><button type="button" data-ge="cancel">Abbrechen</button>' +
         (speech ? '<button type="button" data-ge="mic" class="gin-mic" aria-label="Diktieren">Diktieren</button>' : "") +
         '<button type="button" class="gin-cta" data-ge="save">Speichern</button></div>' +
+        (!admin ? '<p class="gin-note"><b>Verknüpft mit Deinem Profil' + (host.myNick && host.myNick() ? " @" + esc(host.myNick()) : "") + ".</b> Wer Deinen Beitrag liest, kommt so zu Dir.</p>" : "") +
         (!admin ? '<p class="gin-note">So sieht Dein Beitrag aus. Tipp auf die Punkte und schreib, füg Text ein oder diktier ihn. Wir lesen jede Einreichung, bearbeiten sie bei Bedarf und geben sie frei.</p>' : "") +
         (d.review_note && stNow === "abgelehnt" ? '<p class="gin-note"><b>Rückmeldung:</b> ' + esc(d.review_note) + "</p>" : "") +
         (admin && r ? '<p class="gin-note">Status: ' + esc(STATUS[stNow] || "Veröffentlicht") + "</p>" : "") +
