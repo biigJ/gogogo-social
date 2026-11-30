@@ -2779,7 +2779,7 @@
       postId: String(ev.id),
       eventId: String(ev.id),
       /* ••• : eigene Events immer, Freunde bei erledigten (Verkleinern) */
-      visDots: (mine || ev.status === "erledigt") && /^[0-9a-f-]{36}$/i.test(String(ev.id)) ? String(ev.id) : "",
+      visDots: /^[0-9a-f-]{36}$/i.test(String(ev.id)) ? String(ev.id) : "",
       /* laufender Zirkel hat eigene Pillen (Countdown/läuft) */
       status: zirkelPillsHtml(ev) && ev.status !== "erledigt" ? "" : statusOf({ done: ev.status === "erledigt" || gDone, ts: ev.starts_at, started: isStarted(gCopy || ev) }),
       inviteIso: day,
@@ -6039,9 +6039,14 @@
     if (!ev || !global.GoDialog || !GoDialog.vis) return;
     /* Event eines Freundes: nur die Ansicht (Verkleinern gilt für alle) */
     if (String(ev.user_id) !== me()) {
-      if (dashMode()) return;
-      GoDialog.choose(String(ev.title || "Training"), [{ label: compactPast() ? "Vergrößerte Ansicht" : "Verkleinerte Ansicht", value: "c" }]).then(function (v) {
+      /* Freund: Ansicht (bei Vergangenem, nicht im Dashboard) und Melden */
+      var fo = [];
+      if (!dashMode() && ev.status === "erledigt") fo.push({ label: compactPast() ? "Vergrößerte Ansicht" : "Verkleinerte Ansicht", value: "c" });
+      if (host.report) fo.push({ label: "Melden", value: "report" });
+      if (!fo.length) return;
+      GoDialog.choose(String(ev.title || "Training"), fo).then(function (v) {
         if (v === "c") setCompact(!compactPast());
+        if (v === "report") host.report({ kind: "event", target_id: String(ev.id), author_id: String(ev.user_id), label: String(ev.title || "Training"), body: String(ev.note || ""), media_url: ev.photo_url || null });
       });
       return;
     }
