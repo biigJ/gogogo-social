@@ -7,7 +7,7 @@
 --   go_food_log       Tagesprotokoll: Mahlzeiten (meal) und Bewegung (move) mit kcal; plan_id = aus dem Wochenplan übernommen
 --   go_food_days      Tag abgeschlossen (Abend-Check)
 --   go_food_buddies   Mitmachende: Freund (eigene Challenge) oder Coach (sieht mit); pending → accepted / declined
---   go_food_peer(p)   ich selbst oder angenommene Verbindung → darf lesen
+--   go_food_peer(p)   (nicht mehr zum Lesen genutzt: Einträge sind privat, go_food_privat_ziel)
 --   go_food_invite(p_to, p_role), go_food_answer(p_id, p_accept)   mit Nachricht an die andere Person
 
 create table if not exists go_food_settings (
@@ -138,3 +138,14 @@ begin
 end $$;
 revoke all on function go_food_answer(uuid, boolean) from public;
 grant execute on function go_food_answer(uuid, boolean) to anon, authenticated;
+
+-- 30.11.2026 (Wunsch Joscha): Einträge privat, nur die Zusammenfassung nach dem Abend-Check geht an Mitmachende (go_aktuell_posts).
+-- Ziel-Defizit je Nutzer (Onboarding).
+alter table go_food_settings add column if not exists goal_deficit int not null default 500 check (goal_deficit between 0 and 1500);
+do $$
+declare t text;
+begin
+  foreach t in array array['go_food_settings', 'go_food_plan', 'go_food_log', 'go_food_days'] loop
+    execute format('drop policy if exists %I on %I', t || '_read', t);
+  end loop;
+end $$;
