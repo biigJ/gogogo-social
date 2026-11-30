@@ -27,7 +27,8 @@
   var CSS =
     ".gin-intro{margin:0 0 22px;font:400 16px/1.55 Inter,system-ui,sans-serif}" +
     ".gin-new{display:block;width:100%;min-height:46px;margin:0 0 22px;border:1.6px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:600 15px/1 Inter,system-ui,sans-serif;cursor:pointer}" +
-    ".gin-stage{position:relative}" +
+    ".gin-stage{position:relative;margin-top:28px}" +
+    ".gin-top .gin-new{margin:28px 0 22px}" +
     ".gin-list{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x pan-y;margin:0 -2px;padding:0 0 24px}" +
     ".gin-list::-webkit-scrollbar{display:none}" +
     ".gin-card{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;box-sizing:border-box;display:block;width:100%;padding:0 2px;border:0;background:none;color:inherit;text-align:left;cursor:pointer}" +
@@ -150,7 +151,6 @@
   function cardImg(r, badges) {
     var img = cover(r);
     return '<div class="gin-card__img">' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy" />' : '<span class="gin-card__noimg">Foto fehlt</span>') +
-      (r.film_url ? '<span class="gin-card__film">Film · ' + esc(r.film_sec || 30) + " s</span>" : "") +
       (badges && !r.published ? '<span class="gin-card__draft">' + esc(STATUS[stOf(r)] || "Entwurf") + "</span>" : "") +
       '<div class="gin-card__over">' + (String(r.besonderheit || "").trim() ? '<span class="gin-kicker">' + esc(r.besonderheit) + "</span>" : "") +
       "<h3>" + esc(r.name || "Name") + "</h3>" + (String(r.headline || "").trim() ? "<p>" + esc(r.headline) + "</p>" : "") + "</div></div>";
@@ -167,8 +167,9 @@
   function mount(el) {
     if (!host || !el) return;
     ensureCss();
-    el.innerHTML = '<div data-gin-top></div><div class="gin-stage"><div class="gin-list"><p class="gin-empty">Lädt …</p></div>' +
-      '<button type="button" class="gin-hand is-gone" data-gin-hand aria-label="Wischen">' + HAND_SVG + "</button></div>";
+    /* Vorschau mit Luft nach oben, Knopf darunter (Abstand ≥ Knopfhöhe) */
+    el.innerHTML = '<div class="gin-stage"><div class="gin-list"><p class="gin-empty">Lädt …</p></div>' +
+      '<button type="button" class="gin-hand is-gone" data-gin-hand aria-label="Wischen">' + HAND_SVG + "</button></div><div class=\"gin-top\" data-gin-top></div>";
     var top = el.querySelector("[data-gin-top]");
     var list = el.querySelector(".gin-list");
     el.onclick = function (e) {
@@ -187,7 +188,7 @@
       /* Admins: neuer Beitrag. Nutzer: eigenes Porträt einreichen (eins je Person, bis zur Freigabe änderbar) */
       var ownAny = list0.filter(mine)[0];
       if (isAdmin()) top.innerHTML = '<button type="button" class="gin-new gin-cta" data-gin-new>Neuer Beitrag</button>';
-      else if (!ownAny) top.innerHTML = '<button type="button" class="gin-new gin-cta" data-gin-new>Deine Geschichte einreichen</button>';
+      else if (!ownAny) top.innerHTML = '<button type="button" class="gin-new gin-cta" data-gin-new>Erzähl Deine Geschichte</button>';
       else if (!ownAny.published) top.innerHTML = '<button type="button" class="gin-new" data-gin-new>Dein Beitrag: ' + esc(STATUS[stOf(ownAny)] || "") + " · bearbeiten</button>";
       else top.innerHTML = '<button type="button" class="gin-new" data-gin-new>' + (ownAny.pending_at ? "Deine Änderung wird geprüft · bearbeiten" : "Deinen Beitrag erweitern") + "</button>";
       if (!list0.length) {
