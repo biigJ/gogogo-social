@@ -38,8 +38,8 @@
     ".gin-card p{margin:8px 0 0;font:400 15px/1.5 Inter,system-ui,sans-serif;opacity:.8}" +
     ".gin-empty{margin:10px 0 30px;font:400 15px/1.5 Inter,system-ui,sans-serif;opacity:.7}" +
     /* Beitrag: Vollbild */
-    ".gin-page{position:fixed;inset:0;z-index:10040;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#F6F3EC;color:#1E1A15}" +
-    ".gin-page__bar{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;background:linear-gradient(#F6F3EC 70%,rgba(246,243,236,0))}" +
+    ".gin-page{position:fixed;inset:0;z-index:10040;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#F3EEE4;color:#2A2118}" +
+    ".gin-page__bar{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;background:linear-gradient(#F3EEE4 70%,transparent)}" +
     ".gin-page__bar button{min-height:38px;padding:0 16px;border:1.4px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:600 14px/1 Inter,system-ui,sans-serif;cursor:pointer}" +
     ".gin-hero{width:100%;aspect-ratio:9/16;max-height:78vh;background:#000;display:block;object-fit:cover}" +
     ".gin-heroimg{width:100%;aspect-ratio:4/5;object-fit:cover;display:block}" +
@@ -47,16 +47,16 @@
     ".gin-body h1{margin:4px 0 14px;font:600 38px/1.08 'Playfair Display',Georgia,serif}" +
     ".gin-lead{margin:0 0 26px;font:500 19px/1.5 'Playfair Display',Georgia,serif}" +
     ".gin-text{margin:0 0 30px;font:400 17px/1.7 Inter,system-ui,sans-serif;white-space:pre-wrap}" +
-    ".gin-facts{margin:0 0 32px;border-top:1px solid rgba(30,26,21,.2)}" +
-    ".gin-fact{display:grid;grid-template-columns:132px 1fr;gap:14px;padding:14px 0;border-bottom:1px solid rgba(30,26,21,.2)}" +
-    ".gin-fact dt{font:600 12px/1.5 Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;opacity:.6}" +
+    ".gin-facts{margin:0 0 32px;border-top:1px solid rgba(42,33,24,.2)}" +
+    ".gin-fact{display:block;padding:14px 0 16px;border-bottom:1px solid rgba(42,33,24,.2)}" +
+    ".gin-fact dt{margin:0 0 6px;font:600 12px/1.5 Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;opacity:.6}" +
     ".gin-fact dd{margin:0;font:400 15px/1.55 Inter,system-ui,sans-serif;white-space:pre-wrap}" +
     ".gin-photos{display:flex;flex-direction:column;gap:14px;margin:0 -22px 30px}" +
     ".gin-photos img{display:block;width:100%;object-fit:cover}" +
-    ".gin-profile{display:block;width:100%;min-height:48px;border:0;border-radius:999px;background:#1E1A15;color:#F6F3EC;font:600 15px/1 Inter,system-ui,sans-serif;cursor:pointer}" +
+    ".gin-profile{display:block;width:100%;min-height:48px;border:0;border-radius:999px;background:#2A2118;color:#F3EEE4;font:600 15px/1 Inter,system-ui,sans-serif;cursor:pointer}" +
     /* Editor */
     ".gin-panel label{display:block;margin:0 0 14px;font:600 13px/1.3 Inter,system-ui,sans-serif}" +
-    ".gin-panel input[type=text],.gin-panel textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px 12px;border:1px solid rgba(30,26,21,.35);border-radius:10px;background:#fff;color:#1E1A15;font:400 15px/1.45 Inter,system-ui,sans-serif}" +
+    ".gin-panel input[type=text],.gin-panel textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px 12px;border:1px solid rgba(42,33,24,.35);border-radius:10px;background:transparent;color:inherit;font:400 15px/1.45 Inter,system-ui,sans-serif}" +
     ".gin-panel textarea{min-height:84px;resize:vertical}" +
     ".gin-panel h2{margin:26px 0 8px;font:600 22px/1.2 'Playfair Display',Georgia,serif}" +
     ".gin-panel .gin-hint{margin:-4px 0 12px;font:400 13px/1.45 Inter,system-ui,sans-serif;opacity:.65}" +
@@ -65,7 +65,7 @@
     ".gin-ed .gin-thumb img{width:100%;height:100%;object-fit:cover}" +
     ".gin-ed .gin-thumb button{position:absolute;right:4px;top:4px;width:26px;height:26px;border:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;cursor:pointer}" +
     ".gin-panel .gin-btn{min-height:40px;padding:0 16px;border:1.4px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:600 14px/1 Inter,system-ui,sans-serif;cursor:pointer}" +
-    ".gin-panel .gin-btn.is-dark{background:#1E1A15;color:#F6F3EC;border-color:#1E1A15}" +
+    ".gin-panel .gin-btn.is-dark{background:#2A2118;color:#F3EEE4;border-color:#2A2118}" +
     ".gin-panel .gin-check{display:flex;gap:10px;align-items:center;font-weight:500}" +
     ".gin-panel summary{font:600 15px/1.4 Inter,system-ui,sans-serif;cursor:pointer;margin:0 0 12px}" +
     /* Layout des Beitrags (Ansicht und Editor gleich) */
@@ -73,7 +73,7 @@
     ".gin-art .gin-body--top{padding-top:26px}" +
     ".gin-fig{margin:22px 0}" +
     ".gin-fig img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover}" +
-    ".gin-panel{margin-top:30px;border-top:1px solid rgba(30,26,21,.2);padding-bottom:calc(60px + env(safe-area-inset-bottom,0px)) !important}" +
+    ".gin-panel{margin-top:30px;border-top:1px solid rgba(42,33,24,.2);padding-bottom:calc(60px + env(safe-area-inset-bottom,0px)) !important}" +
     ".gin-note{max-width:620px;margin:0 auto;padding:4px 22px 10px;font:400 14px/1.5 Inter,system-ui,sans-serif;opacity:.75}" +
     /* Eingabestellen: wie der fertige Text, leer drei dezent blinkende Punkte und leise der Hinweis */
     ".gin-ce{outline:none;min-height:1.3em;cursor:text;-webkit-user-select:text;user-select:text}" +
@@ -83,17 +83,17 @@
     "@keyframes ginblink{0%,100%{opacity:.6}50%{opacity:.12}}" +
     ".gin-dd{display:block}" +
     /* Rahmen für Foto und Film, schon an ihrer Stelle im Layout */
-    ".gin-frame{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;box-sizing:border-box;margin:0;border:1.5px dashed rgba(30,26,21,.32);background:rgba(30,26,21,.05);color:rgba(30,26,21,.62);text-align:center;cursor:pointer}" +
+    ".gin-frame{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;box-sizing:border-box;margin:0;border:1.5px dashed rgba(42,33,24,.32);background:rgba(42,33,24,.05);color:rgba(42,33,24,.62);text-align:center;cursor:pointer}" +
     ".gin-frame span{font:600 20px/1.2 'Playfair Display',Georgia,serif}" +
     ".gin-frame small{font:400 13px/1.4 Inter,system-ui,sans-serif;padding:0 24px}" +
-    ".gin-frame--film{aspect-ratio:9/16;max-height:72vh;background:rgba(30,26,21,.1)}" +
+    ".gin-frame--film{aspect-ratio:9/16;max-height:72vh;background:rgba(42,33,24,.1)}" +
     ".gin-frame--photo{aspect-ratio:4/5;margin:22px 0}" +
     ".gin-frame__acts{display:flex;gap:8px;justify-content:center;margin:8px 0}" +
     ".gin-mini{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border:1.2px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:600 13px/1 Inter,system-ui,sans-serif;cursor:pointer}" +
     /* Admin: Blöcke schieben */
     ".gin-blk{position:relative}" +
-    ".gin-move{position:absolute;right:10px;top:10px;z-index:3;display:flex;gap:4px;align-items:center;padding:4px 4px 4px 10px;border-radius:999px;background:rgba(246,243,236,.94);box-shadow:0 2px 8px rgba(0,0,0,.15);font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase}" +
-    ".gin-move button{width:28px;height:28px;border:0;border-radius:50%;background:#1E1A15;color:#F6F3EC;font-size:15px;cursor:pointer}" +
+    ".gin-move{position:absolute;right:10px;top:10px;z-index:3;display:flex;gap:4px;align-items:center;padding:4px 4px 4px 10px;border-radius:999px;background:#F3EEE4;box-shadow:0 2px 8px rgba(0,0,0,.15);font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase}" +
+    ".gin-move button{width:28px;height:28px;border:0;border-radius:50%;background:#2A2118;color:#F3EEE4;font-size:15px;cursor:pointer}" +
     ".gin-move button:disabled{opacity:.25}" +
     ".gin-mic.is-on{background:#C7413B !important;color:#fff !important;border-color:#C7413B !important}" +
     ".gin-wide{width:100%}";
