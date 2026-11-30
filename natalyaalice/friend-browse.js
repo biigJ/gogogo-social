@@ -37,7 +37,9 @@
     ".gfb-p{margin:0;font-size:16px;line-height:1.45;white-space:pre-wrap}" +
     ".gfb-ask{display:block;width:100%;margin:16px 0 0;min-height:46px}" +
     ".gfb-empty{margin:24px 0;font:500 15px/1.45 Inter,system-ui,sans-serif;opacity:.75;text-align:center}" +
-    ".gfb-count{margin:10px 0 0;text-align:center;font:500 13px/1 Inter,system-ui,sans-serif;opacity:.55}";
+    ".gfb-links{display:flex;gap:18px;margin:14px 0 0;font:600 15px/1.3 Inter,system-ui,sans-serif}" +
+    ".gfb-links a{color:inherit;text-decoration:underline;text-underline-offset:3px}" +
+    ".gfb-rate{margin:2px 0 0}";
 
   var HAND_SVG =
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.4 11.6V5.3a1.35 1.35 0 0 1 2.7 0v5.2h.5V3.6a1.35 1.35 0 0 1 2.7 0v6.9h.5V4.5a1.35 1.35 0 0 1 2.7 0v7.1h.5V7.3a1.35 1.35 0 0 1 2.7 0v7.6c0 4.4-3 7.6-7.2 7.6-2.6 0-4.6-1.2-6-3.3l-3.1-4.7a1.4 1.4 0 0 1 2.2-1.7l1.9 2.2z"/></svg>';
@@ -71,13 +73,24 @@
       .map(function (x) { return String(x || "").trim(); }).filter(Boolean);
   }
   function first(n) { return String(n || "").trim().split(" ")[0] || ""; }
-  var FIELDS = "id,name,nickname,photo_url,about_me,training_goal,workout_places";
+  var FIELDS = "id,name,nickname,photo_url,about_me,training_goal,workout_places,is_trainer,coach_self_at,coach_verified_at";
+  function aboutObj(c) {
+    var a = c && c.about_me;
+    if (typeof a === "string") { try { a = JSON.parse(a); } catch (e) { a = null; } }
+    return a && typeof a === "object" ? a : {};
+  }
+  function isCoach(p) { return !!(p && (p.is_trainer || p.coach_self_at || p.coach_verified_at)); }
 
   function pageHtml(p, i, mode) {
     var name = String(p.name || p.nickname || "?");
     var about = aboutOf(p);
     var places = placeNames(p.workout_places);
     var goal = String(p.training_goal || "").trim();
+    var ab = aboutObj(p);
+    var links = [["instagram", "Instagram"], ["linkedin", "LinkedIn"]].map(function (k) {
+      var url = ab[k[0]] && host.socialUrl ? host.socialUrl(k[0], ab[k[0]]) : "";
+      return url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + k[1] + "</a>" : "";
+    }).filter(Boolean).join("");
     var btn = "";
     if (mode === "search") {
       var st = host.requestState ? host.requestState(p) : "";
@@ -90,11 +103,13 @@
       (i === 0 ? '<button type="button" class="gfb-hand" data-gfb-hand aria-label="Wischen">' + HAND_SVG + "</button>" : "") +
       "</div>" +
       '<div class="gfb-name"><h3>' + esc(mode === "search" ? first(name) : name) + "</h3>" + (p.nickname ? '<span class="gfb-nick">@' + esc(p.nickname) + "</span>" : "") + "</div>" +
+      (isCoach(p) ? '<p class="gfb-h">Coach</p><button type="button" class="profile-rating gfb-rate" data-gfb-rate="' + esc(p.id) + '"></button>' : "") +
       btn +
       '<div class="gfb-det">' +
       (goal ? '<p class="gfb-h">Ziel</p><p class="gfb-p">' + esc(goal) + "</p>" : "") +
       (about ? '<p class="gfb-h">Über mich</p><p class="gfb-p">' + esc(about) + "</p>" : "") +
       (places.length ? '<p class="gfb-h">Orte</p><p class="gfb-p">' + esc(places.join(" · ")) + "</p>" : "") +
+      (links ? '<div class="gfb-links">' + links + "</div>" : "") +
       "</div></div>";
   }
 
@@ -116,11 +131,8 @@
     var track = document.createElement("div");
     track.className = "gfb-track";
     track.style.setProperty("--gfb-bg", bg);
-    var count = document.createElement("p");
-    count.className = "gfb-count";
     el.appendChild(top);
     el.appendChild(track);
-    el.appendChild(count);
 
     function paint(list, mode, emptyText) {
       st.mode = mode;
@@ -129,21 +141,20 @@
       btn.textContent = mode === "search" ? "Meine Freunde" : "Suchen";
       if (!list.length) {
         track.innerHTML = '<p class="gfb-empty">' + esc(emptyText) + "</p>";
-        count.textContent = "";
         return;
       }
       track.innerHTML = list.map(function (p, i) { return pageHtml(p, i, mode); }).join("");
       var hand = track.querySelector("[data-gfb-hand]");
       if (hand) hand.style.color = isDark(bg) ? "#FFFFFF" : bg;
       track.scrollLeft = 0;
-      paintCount();
+      /* Coaches: Sterne mit Schnitt, Tipp → alle Bewertungen */
+      [].forEach.call(track.querySelectorAll("[data-gfb-rate]"), function (b) {
+        var pc = list.filter(function (x) { return String(x.id) === b.getAttribute("data-gfb-rate"); })[0];
+        if (pc && host.coachRating) host.coachRating(b, pc);
+      });
       wave();
     }
-    function paintCount() {
-      if (st.list.length < 2) { count.textContent = ""; return; }
-      var i = Math.round(track.scrollLeft / (track.clientWidth || 1));
-      count.textContent = (i + 1) + " / " + st.list.length;
-    }
+
     function wave() {
       var hand = track.querySelector("[data-gfb-hand]");
       if (!hand) return;
@@ -166,7 +177,6 @@
         var keep = track.scrollLeft;
         paint(base.map(function (p) { return Object.assign({}, p, by[String(p.id)] || {}); }), "friends", "");
         track.scrollLeft = keep;
-        paintCount();
       }).catch(function () {});
     }
 
@@ -212,7 +222,6 @@
     track.addEventListener("scroll", function () {
       var hand = track.querySelector("[data-gfb-hand]");
       if (hand && track.scrollLeft > 8) hand.classList.add("is-gone");
-      paintCount();
     }, { passive: true });
     track.addEventListener("click", function (e) {
       var t = e.target.closest && e.target.closest("[data-gfb-hand],[data-gfb-ask],[data-gfb-open]");
