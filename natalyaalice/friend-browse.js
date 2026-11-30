@@ -26,7 +26,8 @@
     ".gfb-art{position:relative;width:100%;aspect-ratio:1/1;overflow:hidden;background:rgba(127,127,127,.15);cursor:pointer}" +
     ".gfb-art img{display:block;width:100%;height:100%;object-fit:cover}" +
     ".gfb-art__ph{position:absolute;inset:0;display:grid;place-items:center;font:600 96px/1 'Playfair Display',Georgia,serif;opacity:.3}" +
-    ".gfb-hand{position:absolute;left:86.7%;top:9%;width:46px;height:46px;margin-left:-23px;padding:0;border:0;background:none;cursor:pointer;filter:drop-shadow(0 1px 3px rgba(0,0,0,.35));transition:opacity .25s ease}" +
+    ".gfb-stage{position:relative}" +
+    ".gfb-hand{position:absolute;z-index:2;left:86.7%;top:0;width:46px;height:46px;margin-left:-23px;padding:0;border:0;background:none;cursor:pointer;filter:drop-shadow(0 1px 3px rgba(0,0,0,.35));transition:opacity .25s ease}" +
     ".gfb-hand svg{width:100%;height:100%;display:block}" +
     ".gfb-hand.is-gone{opacity:0;pointer-events:none}" +
     ".gfb-hand.is-wave svg{animation:gfbwave 1.5s ease-in-out;transform-origin:60% 85%}" +
@@ -102,7 +103,6 @@
     return '<div class="gfb-page" data-gfb-id="' + esc(p.id) + '">' +
       '<div class="gfb-art" data-gfb-open="' + esc(p.id) + '">' +
       (p.photo_url ? '<img src="' + esc(p.photo_url) + '" alt="" loading="lazy" />' : '<span class="gfb-art__ph">' + esc(name.slice(0, 1)) + "</span>") +
-      (i === 0 ? '<button type="button" class="gfb-hand" data-gfb-hand aria-label="Wischen">' + HAND_SVG + "</button>" : "") +
       "</div>" +
       '<div class="gfb-name"><h3>' + esc(mode === "search" ? first(name) : name) + "</h3>" + (p.nickname ? '<span class="gfb-nick">@' + esc(p.nickname) + "</span>" : "") + "</div>" +
       (isCoach(p) ? '<p class="gfb-h">Coach</p><button type="button" class="profile-rating gfb-rate" data-gfb-rate="' + esc(p.id) + '"></button>' : "") +
@@ -133,8 +133,20 @@
     var track = document.createElement("div");
     track.className = "gfb-track";
     track.style.setProperty("--gfb-bg", bg);
+    /* Hand liegt über der Reihe (oben rechts auf dem Foto, das gerade zu sehen ist): wackelt bei jedem Öffnen der Ansicht */
+    var stage = document.createElement("div");
+    stage.className = "gfb-stage";
+    var hand = document.createElement("button");
+    hand.type = "button";
+    hand.className = "gfb-hand is-gone";
+    hand.setAttribute("data-gfb-hand", "1");
+    hand.setAttribute("aria-label", "Wischen");
+    hand.innerHTML = HAND_SVG;
+    stage.appendChild(track);
+    stage.appendChild(hand);
     el.appendChild(top);
-    el.appendChild(track);
+    el.appendChild(stage);
+    var waveBase = 0;
 
     function paint(list, mode, emptyText) {
       st.mode = mode;
@@ -146,15 +158,15 @@
         return;
       }
       track.innerHTML = list.map(function (p, i) { return pageHtml(p, i, mode); }).join("");
-      var hand = track.querySelector("[data-gfb-hand]");
-      if (hand) hand.style.color = isDark(bg) ? "#FFFFFF" : bg;
+      hand.style.color = isDark(bg) ? "#FFFFFF" : bg;
       restore();
       /* Coaches: Sterne mit Schnitt, Tipp → alle Bewertungen */
       [].forEach.call(track.querySelectorAll("[data-gfb-rate]"), function (b) {
         var pc = list.filter(function (x) { return String(x.id) === b.getAttribute("data-gfb-rate"); })[0];
         if (pc && host.coachRating) host.coachRating(b, pc);
       });
-      if (!lastId[mode]) wave();
+      /* nicht bei jedem Nachladen wackeln: nur beim ersten Malen je Ansicht (Freunde/Suche); Öffnen der Seite übernimmt der Observer */
+      if (st.wavedMode !== mode) { st.wavedMode = mode; wave(); }
     }
 
     function restore() {
@@ -166,8 +178,9 @@
       requestAnimationFrame(go);
     }
     function wave() {
-      var hand = track.querySelector("[data-gfb-hand]");
-      if (!hand) return;
+      if (st.list.length < 2 || !track.clientWidth) { hand.classList.add("is-gone"); return; }
+      hand.style.top = Math.round(track.clientWidth * 0.09) + "px";
+      waveBase = track.scrollLeft;
       hand.classList.remove("is-gone", "is-wave");
       void hand.offsetWidth;
       hand.classList.add("is-wave");
@@ -228,11 +241,22 @@
       else search();
     });
     track.addEventListener("scroll", function () {
-      var hand = track.querySelector("[data-gfb-hand]");
-      if (hand && track.scrollLeft > 8) hand.classList.add("is-gone");
+      if (Math.abs(track.scrollLeft - waveBase) > 8) hand.classList.add("is-gone");
       var i = Math.round(track.scrollLeft / (track.clientWidth || 1));
       if (st.list[i] && track.clientWidth) lastId[st.mode] = String(st.list[i].id);
     }, { passive: true });
+    hand.addEventListener("click", function () {
+      GoDialog.alert(st.mode === "search" ? "Wischen für weitere Leute an diesem Ort." : "Wischen für Deine weiteren Freunde.");
+    });
+    /* Ansicht wird sichtbar (Community geöffnet, Reiter gewechselt): Hand wackelt 1,5 s */
+    if (global.IntersectionObserver) {
+      var seen = false;
+      new IntersectionObserver(function (es) {
+        var vis = es.some(function (x) { return x.isIntersecting; });
+        if (vis && !seen) wave();
+        seen = vis;
+      }, { threshold: 0.5 }).observe(stage);
+    }
     track.addEventListener("click", function (e) {
       var t = e.target.closest && e.target.closest("[data-gfb-hand],[data-gfb-ask],[data-gfb-open]");
       if (!t) return;
