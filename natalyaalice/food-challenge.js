@@ -188,6 +188,8 @@
       ".gfood__avg .gfood__bal{margin:0}" +
       ".gfood__avg p{margin:8px 0 0;text-align:center;font:400 13px/1.4 Inter,system-ui,sans-serif}" +
       ".gfood__recs{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px}" +
+      ".gfood__recs-h{flex:1 0 100%;font:600 12px/1.3 Inter,system-ui,sans-serif;opacity:.7}" +
+      ".gfood-form label[hidden]{display:none}" +
       ".gfood__rec{max-width:100%;min-height:32px;padding:4px 12px;border-radius:999px;border:1px solid rgba(42,33,24,.3);background:#fff;color:#2A2118;font:500 13px/1.3 Inter,system-ui,sans-serif;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
       ".gfood__photo{display:flex;align-items:center;gap:10px;margin:12px 0 0}" +
       ".gfood__photo img{width:64px;height:64px;object-fit:cover;border-radius:12px}" +
@@ -215,16 +217,17 @@
       var isMove = kind === "move";
       var el = sheet(
         '<h2 class="gfood__title">' + esc(title) + "</h2>" +
-        '<p class="gfood__sub">' + (isMove ? "Was hast Du gemacht und wie lange?" : "Tipp aufs Mikrofon Deiner Tastatur und sprich es ein. Mengen helfen beim Schätzen.") + "</p>" +
+        '<p class="gfood__sub">' + (isMove ? "Was hast Du gemacht? Beim Gehen zählen die Schritte vom Handy oder der Uhr." : "Tipp aufs Mikrofon Deiner Tastatur und sprich es ein. Mengen helfen beim Schätzen.") + "</p>" +
         '<div class="gfood-form"><div class="gfood__two">' +
         (isMove
           ? '<label>Art<select data-f="title">' + MOVES.map(function (m) { return "<option" + (m[0] === cur.title ? " selected" : "") + ">" + esc(m[0]) + "</option>"; }).join("") + "</select></label>" +
-            '<label>Minuten<input data-f="min" type="text" inputmode="numeric" value="' + esc(cur.min || "30") + '" /></label>'
+            '<label data-gf-mins' + (isWalk(cur.title || MOVES[0][0]) ? ' hidden' : "") + '>Minuten<input data-f="min" type="text" inputmode="numeric" value="' + esc(cur.min || "30") + '" /></label>' +
+            '<label data-gf-steps' + (isWalk(cur.title || MOVES[0][0]) ? "" : ' hidden') + '>Schritte<input data-f="steps" type="text" inputmode="numeric" value="' + esc(cur.steps || "5000") + '" /></label>'
           : '<label>Mahlzeit<select data-f="title">' + MEALS.map(function (m) { return "<option" + (m === cur.title ? " selected" : "") + ">" + esc(m) + "</option>"; }).join("") + "</select></label>" +
             '<label>Uhrzeit<input data-f="at" type="time" value="' + esc(cur.at || nowHHMM()) + '" /></label>') +
         "</div>" +
         (isMove ? "" : '<label>Was gab es?<textarea data-f="text" placeholder="z. B. 2 Scheiben Vollkornbrot mit Käse, 1 Apfel">' + esc(cur.text || "") + "</textarea></label>" +
-          (cur.id ? "" : '<div class="gfood__recs" data-gf-recs></div>')) +
+          '<div class="gfood__recs" data-gf-recs></div>') +
         '<label>kcal (leer = geschätzt)<input data-f="kcal" type="text" inputmode="numeric" value="' + esc(cur.kcalManual ? cur.kcal : "") + '" /></label>' +
         "</div>" +
         '<div class="gfood__btns"><button type="button" class="gfood__btn" data-gf-cancel>Abbrechen</button><button type="button" class="gfood__btn is-dark" data-gf-save>Speichern</button></div>' +
@@ -249,12 +252,17 @@
           var manual = Number(v("kcal").replace(",", ".")) || 0;
           var out = { title: v("title") };
           if (isMove) {
-            var min = Math.max(1, Number(v("min")) || 30);
-            var rate = (MOVES.filter(function (m) { return m[0] === out.title; })[0] || [0, 5])[1];
-            out.text = min + " min";
-            out.min = min;
-            out.at = nowHHMM();
-            out.kcal = manual || Math.round(min * rate);
+            out.at = cur.at || nowHHMM();
+            if (isWalk(out.title)) {
+              var steps = Math.max(1, Number(v("steps").replace(/\D/g, "")) || 5000);
+              out.text = steps.toLocaleString("de-DE") + " Schritte";
+              out.kcal = manual || Math.round(steps * 0.04);
+            } else {
+              var min = Math.max(1, Number(v("min")) || 30);
+              var rate = (MOVES.filter(function (m) { return m[0] === out.title; })[0] || [0, 5])[1];
+              out.text = min + " min";
+              out.kcal = manual || Math.round(min * rate);
+            }
           } else {
             out.text = v("text");
             out.at = v("at") || nowHHMM();
@@ -267,11 +275,18 @@
           root.remove();
           resolve(out);
         });
+      var artSel = isMove && el.querySelector('[data-f="title"]');
+      if (artSel) artSel.addEventListener("change", function () {
+        var w = isWalk(artSel.value);
+        el.querySelector("[data-gf-mins]").hidden = w;
+        el.querySelector("[data-gf-steps]").hidden = !w;
+      });
       var recBox = el.querySelector("[data-gf-recs]");
       if (recBox) loadRecipes().then(function (list) {
-        recBox.innerHTML = list.slice(0, 8).map(function (r, i) { return '<button type="button" class="gfood__rec" data-gf-rec="' + i + '">' + esc(recLabel(r)) + "</button>"; }).join("");
+        if (!list.length) return;
+        recBox.innerHTML = '<span class="gfood__recs-h">Aus Meine Rezepte</span>' + list.slice(0, 8).map(function (r, i) { return '<button type="button" class="gfood__rec" data-gf-rec="' + i + '">' + esc(recLabel(r)) + "</button>"; }).join("");
       }).catch(function () {});
-      var first = el.querySelector(isMove ? '[data-f="min"]' : '[data-f="text"]');
+      var first = el.querySelector(isMove ? (isWalk(cur.title || MOVES[0][0]) ? '[data-f="steps"]' : '[data-f="min"]') : '[data-f="text"]');
       if (first && !cur.id) setTimeout(function () { try { first.focus(); } catch (eF) {} }, 120);
     });
   }
@@ -280,6 +295,7 @@
    * Wachsen aus den eigenen Mahlzeiten (gleicher Text = ein Rezept). go_food_recipes hält, was der Nutzer ändert:
    * Name, Zutaten, kcal, entfernt (hidden) und selbst angelegte Rezepte (key leer). */
   var recipeCache = null;
+  function isWalk(t) { return String(t || "") === "Gehen"; }
   function recKey(t) { return String(t || "").toLowerCase().replace(/[.,;!]+$/g, "").replace(/\s+/g, " ").trim(); }
   function recLabel(r) { return r.name || r.text; }
   function loadRecipes() {
@@ -532,7 +548,7 @@
         if (lg) {
           var l = d.logs.filter(function (x) { return String(x.id) === lg.getAttribute("data-gf-log"); })[0];
           if (!l) return;
-          entryForm(l.kind, { id: l.id, title: l.title, at: l.at, text: l.text, kcal: l.kcal, kcalManual: true, min: parseInt(l.text, 10) || 30 }, l.kind === "move" ? "Bewegung ändern" : "Mahlzeit ändern").then(function (v) {
+          entryForm(l.kind, { id: l.id, title: l.title, at: l.at, text: l.text, kcal: l.kcal, kcalManual: l.kind !== "move", min: parseInt(l.text, 10) || 30, steps: /Schritte/.test(l.text || "") ? String(l.text).replace(/\D/g, "") : "" }, l.kind === "move" ? "Bewegung ändern" : "Mahlzeit ändern").then(function (v) {
             if (!v) return;
             var req = v.del
               ? rest("go_food_log?id=eq." + encodeURIComponent(l.id), { method: "DELETE", prefer: "return=minimal" })
