@@ -368,7 +368,7 @@
     var pubs = l.filter(function (x) { return x.published; }).sort(function (a, b) { return (a.sort - b.sort) || String(b.updated_at).localeCompare(String(a.updated_at)); });
     function b(act, id, label, dark) { return '<button type="button" class="ga-act' + (dark ? " is-on" : "") + '" data-gin="' + act + '" data-id="' + esc(id) + '">' + label + "</button>"; }
     return '<p class="cp-hint">Eingereichte Porträts zuerst. Inhalt bearbeiten: Öffnen. Reihenfolge gilt für die Liste unter Plus → Inspiration.</p>' +
-      '<div class="ga-tk__top">' + b("new", "", "Neuer Beitrag", true) + "</div>" +
+      '<div class="ga-tk__top">' + b("new", "", "Neuer Beitrag (extern)", true) + "</div>" +
       (list.length ? list.map(function (r) {
         var acc = r.account_id && st.inspAcc ? st.inspAcc[r.account_id] : null;
         var img = (r.photos || [])[0];
@@ -377,13 +377,13 @@
           (img ? '<img class="ga-face" src="' + esc(img) + '" alt="" style="border-radius:8px" />' : '<span class="ga-face" style="border-radius:8px">' + esc(String(r.name || "?").slice(0, 1)) + "</span>") +
           '<div class="ga-copy"><p><b>' + esc(r.headline || r.name || "?") + "</b></p>" +
           '<span class="ga-when">' + esc(INSP_ST[r.status] || r.status) + (r.headline ? " · " + esc(r.name) : "") + (r.film_url ? " · Film" : "") + " · " + esc(when(r.updated_at)) +
-          " · Profil: " + (acc ? esc(acc.name || "") + (acc.nickname ? " @" + esc(acc.nickname) : "") : "nicht verknüpft") + "</span>" +
+          " · Profil: " + (acc ? esc(acc.name || "") + (acc.nickname ? " @" + esc(acc.nickname) : "") : "extern, ohne Konto") + "</span>" +
           (r.status === "abgelehnt" && r.review_note ? '<span class="ga-msg">Begründung: ' + esc(r.review_note) + "</span>" : "") +
           '<div class="ga-acts" style="margin-top:8px;flex-wrap:wrap">' +
           b("open", r.id, "Öffnen") + b("edit", r.id, "Bearbeiten") +
           (r.published ? b("unpub", r.id, "Zurückziehen") : b("pub", r.id, r.status === "eingereicht" ? "Freigeben" : "Veröffentlichen", true)) +
           (r.status === "eingereicht" ? b("reject", r.id, "Ablehnen") : "") +
-          b("link", r.id, acc ? "Profil ändern" : "Profil verknüpfen") +
+          b("link", r.id, acc ? "Profil ändern" : "Mit Konto verknüpfen") +
           (r.published && pi > 0 ? b("up", r.id, "↑") : "") + (r.published && pi >= 0 && pi < pubs.length - 1 ? b("down", r.id, "↓") : "") +
           "</div></div></div>";
       }).join("") : '<p class="cp-hint">Noch keine Beiträge.</p>');
