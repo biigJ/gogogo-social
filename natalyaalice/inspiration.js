@@ -61,7 +61,7 @@
     ".gin-heroimg{width:100%;aspect-ratio:4/5;object-fit:cover;display:block}" +
     ".gin-body{max-width:620px;margin:0 auto;padding:26px 22px calc(60px + env(safe-area-inset-bottom,0px))}" +
     ".gin-body h1{margin:4px 0 14px;font:600 38px/1.08 'Playfair Display',Georgia,serif}" +
-    ".gin-lead{margin:0 0 26px;font:500 19px/1.5 'Playfair Display',Georgia,serif}" +
+    ".gin-lead{margin:6px 0 26px;font:italic 500 19px/1.5 'Playfair Display',Georgia,serif}" +
     ".gin-text{margin:0 0 30px;font:400 17px/1.7 Inter,system-ui,sans-serif;white-space:pre-wrap}" +
     ".gin-facts{margin:0 0 32px;border-top:1px solid rgba(42,33,24,.2)}" +
     ".gin-fact{display:block;padding:14px 0 16px;border-bottom:1px solid rgba(42,33,24,.2)}" +
@@ -132,11 +132,11 @@
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.4 11.6V5.3a1.35 1.35 0 0 1 2.7 0v5.2h.5V3.6a1.35 1.35 0 0 1 2.7 0v6.9h.5V4.5a1.35 1.35 0 0 1 2.7 0v7.1h.5V7.3a1.35 1.35 0 0 1 2.7 0v7.6c0 4.4-3 7.6-7.2 7.6-2.6 0-4.6-1.2-6-3.3l-3.1-4.7a1.4 1.4 0 0 1 2.2-1.7l1.9 2.2z"/></svg>';
   var STATUS = { entwurf: "Entwurf", eingereicht: "Eingereicht", abgelehnt: "Abgelehnt" };
   function stOf(r) { return r.published ? "veroeffentlicht" : (r.status || "entwurf"); }
-  /* Zum Einreichen nötig: Überschrift, ein Foto, Text ab 500 Zeichen. Film und Steckbrief können folgen */
+  /* Zum Einreichen nötig: Satz unter dem Namen, Besonderheit, ein Foto, Text ab 500 Zeichen. Film und Steckbrief können folgen */
   var MIN_TEXT = 500;
   function missingFor(d) {
     var out = [];
-    if (!String(d.headline || "").trim()) out.push("Überschrift");
+    if (!String(d.headline || "").trim()) out.push("Satz unter dem Namen");
     if (!String(d.besonderheit || "").trim()) out.push("Besonderheit (steht auf der Vorschau)");
     if (!(d.photos || []).filter(Boolean).length) out.push("mindestens ein Foto");
     var n = String(d.editorial || "").trim().length;
@@ -145,7 +145,7 @@
   }
   function mine(r) { return !!(r && host.me && String(r.account_id || "") === String(host.me() || "")); }
   function cover(r) { return (r.photos || []).filter(Boolean)[0] || r.film_poster || ""; }
-  /* Vorschau-Bild: dieselben Felder wie im Porträt (Foto 1 bzw. Filmbild, Besonderheit, Name, Überschrift).
+  /* Vorschau-Bild: dieselben Felder wie im Porträt (Foto 1 bzw. Filmbild, Besonderheit, Name, Satz).
      Genutzt in der Liste und als „So sieht Deine Vorschau aus“ im Editor. */
   function cardImg(r, badges) {
     var img = cover(r);
@@ -223,7 +223,7 @@
   /* ---------- Layout: dieselben Blöcke für Ansicht und Editor (Editor = fertiger Beitrag mit Eingabestellen) ---------- */
   /* Film steht immer oben und ist nicht verschiebbar; die übrigen Blöcke ordnen Admins */
   var BLOCKS = ["title", "editorial", "photo1", "facts", "photo2", "photo3"];
-  var BLOCK_LABEL = { film: "Film", title: "Überschrift", editorial: "Text", facts: "Steckbrief", photo1: "Foto 1", photo2: "Foto 2", photo3: "Foto 3" };
+  var BLOCK_LABEL = { film: "Film", title: "Name + Satz", editorial: "Text", facts: "Steckbrief", photo1: "Foto 1", photo2: "Foto 2", photo3: "Foto 3" };
   function layoutOf(r) {
     var l = (r && Array.isArray(r.layout) ? r.layout : []).filter(function (k) { return BLOCKS.indexOf(k) >= 0; });
     BLOCKS.forEach(function (k) { if (l.indexOf(k) < 0) l.push(k); });
@@ -242,9 +242,10 @@
       return ed ? '<label class="gin-frame gin-frame--film"><span>Film, rund 30 Sekunden</span><small>Kurzes Interview · Alltag · 1 bis 3 Trainingsszenen</small><input type="file" accept="video/*" data-ge-film hidden /></label>' : "";
     }
     if (k === "title") {
-      if (!ed) return '<div class="gin-body gin-body--top"><span class="gin-kicker">Inspiration</span><h1>' + esc(r.headline || r.name) + "</h1>" + (r.headline ? '<p class="gin-lead">' + esc(r.name) + "</p>" : "") + "</div>";
-      return '<div class="gin-body gin-body--top"><span class="gin-kicker">Inspiration</span>' + ce("headline", "gin-h1", "Überschrift: ein Satz, der neugierig macht", r.headline, "h1") +
-        ce("name", "gin-lead", "Dein Name", r.name, "p") + "</div>";
+      /* Name als Überschrift, darunter der Satz (headline) als Unterzeile; wie auf der Vorschau */
+      if (!ed) return '<div class="gin-body gin-body--top"><h1>' + esc(r.name) + "</h1>" + (r.headline ? '<p class="gin-lead">' + esc(r.headline) + "</p>" : "") + "</div>";
+      return '<div class="gin-body gin-body--top">' + ce("name", "gin-h1", "Dein Name", r.name, "h1") +
+        ce("headline", "gin-lead", "Ein Satz, der neugierig macht", r.headline, "p") + "</div>";
     }
     if (k === "editorial") {
       if (!ed) return r.editorial ? '<div class="gin-body"><p class="gin-text">' + esc(r.editorial) + "</p></div>" : "";
@@ -399,7 +400,7 @@
         '<article class="gin-art">' + blocks + "</article>" +
         '<div class="gin-body gin-panel">' +
         "<h2>So sieht Deine Vorschau aus</h2>" +
-        '<p class="gin-hint">Erstes Foto (sonst ein Bild aus dem Film), Besonderheit, Name und Überschrift. Tipp darauf öffnet das ganze Porträt.</p>' +
+        '<p class="gin-hint">Erstes Foto (sonst ein Bild aus dem Film), Besonderheit, Name und Satz. Tipp darauf öffnet das ganze Porträt.</p>' +
         '<div class="gin-prev" data-ge-prev>' + cardImg(d, false) + "</div>" +
         '<details><summary>Notizen zum Film</summary><p class="gin-hint">Für die Planung, erscheinen nicht im Beitrag.</p>' +
         '<label>Mini-Interview<textarea data-p="interview">' + esc(parts.interview) + "</textarea></label>" +
@@ -422,7 +423,7 @@
       var txt = (e.clipboardData || global.clipboardData).getData("text");
       document.execCommand("insertText", false, txt);
     });
-    /* Vorschau im Editor wächst beim Tippen mit (Name, Überschrift, Besonderheit) */
+    /* Vorschau im Editor wächst beim Tippen mit (Name, Satz, Besonderheit) */
     page.addEventListener("input", function (e) {
       var k = e.target.getAttribute && e.target.getAttribute("data-ce");
       if (k !== "name" && k !== "headline" && k !== "besonderheit") return;
