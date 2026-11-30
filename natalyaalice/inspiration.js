@@ -25,7 +25,7 @@
     ["geschichte", "Geschichte"]
   ];
   var CSS =
-    ".gin-intro{margin:0 0 22px;font:400 16px/1.55 Inter,system-ui,sans-serif;opacity:.8}" +
+    ".gin-intro{margin:0 0 22px;font:400 16px/1.55 Inter,system-ui,sans-serif}" +
     ".gin-new{display:block;width:100%;min-height:46px;margin:0 0 22px;border:1.6px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:600 15px/1 Inter,system-ui,sans-serif;cursor:pointer}" +
     ".gin-list{display:flex;flex-direction:column;gap:34px;padding:0 0 30px}" +
     ".gin-card{display:block;width:100%;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer}" +
@@ -33,10 +33,10 @@
     ".gin-card__img img{display:block;width:100%;height:100%;object-fit:cover}" +
     ".gin-card__film{position:absolute;left:14px;bottom:14px;padding:6px 10px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font:600 12px/1 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase}" +
     ".gin-card__draft{position:absolute;right:14px;top:14px;padding:6px 10px;border-radius:999px;background:#FFE680;color:#3B2F00;font:700 12px/1 Inter,system-ui,sans-serif}" +
-    ".gin-kicker{display:block;margin:14px 0 4px;font:600 12px/1.3 Inter,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;opacity:.6}" +
+    ".gin-kicker{display:block;margin:14px 0 4px;font:600 12px/1.3 Inter,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase}" +
     ".gin-card h3{margin:0;font:600 28px/1.15 'Playfair Display',Georgia,serif}" +
-    ".gin-card p{margin:8px 0 0;font:400 15px/1.5 Inter,system-ui,sans-serif;opacity:.8}" +
-    ".gin-empty{margin:10px 0 30px;font:400 15px/1.5 Inter,system-ui,sans-serif;opacity:.7}" +
+    ".gin-card p{margin:8px 0 0;font:400 15px/1.5 Inter,system-ui,sans-serif}" +
+    ".gin-empty{margin:10px 0 30px;font:400 15px/1.5 Inter,system-ui,sans-serif}" +
     /* Beitrag: Vollbild */
     ".gin-page{position:fixed;inset:0;z-index:10040;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#F3EEE4;color:#2A2118}" +
     ".gin-page__bar{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;background:linear-gradient(#F3EEE4 70%,transparent)}" +
@@ -49,7 +49,7 @@
     ".gin-text{margin:0 0 30px;font:400 17px/1.7 Inter,system-ui,sans-serif;white-space:pre-wrap}" +
     ".gin-facts{margin:0 0 32px;border-top:1px solid rgba(42,33,24,.2)}" +
     ".gin-fact{display:block;padding:14px 0 16px;border-bottom:1px solid rgba(42,33,24,.2)}" +
-    ".gin-fact dt{margin:0 0 6px;font:600 12px/1.5 Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;opacity:.6}" +
+    ".gin-fact dt{margin:0 0 6px;font:600 12px/1.5 Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase}" +
     ".gin-fact dd{margin:0;font:400 15px/1.55 Inter,system-ui,sans-serif;white-space:pre-wrap}" +
     ".gin-photos{display:flex;flex-direction:column;gap:14px;margin:0 -22px 30px}" +
     ".gin-photos img{display:block;width:100%;object-fit:cover}" +
@@ -59,7 +59,7 @@
     ".gin-panel input[type=text],.gin-panel textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px 12px;border:1px solid rgba(42,33,24,.35);border-radius:10px;background:transparent;color:inherit;font:400 15px/1.45 Inter,system-ui,sans-serif}" +
     ".gin-panel textarea{min-height:84px;resize:vertical}" +
     ".gin-panel h2{margin:26px 0 8px;font:600 22px/1.2 'Playfair Display',Georgia,serif}" +
-    ".gin-panel .gin-hint{margin:-4px 0 12px;font:400 13px/1.45 Inter,system-ui,sans-serif;opacity:.65}" +
+    ".gin-panel .gin-hint{margin:-4px 0 12px;font:400 13px/1.45 Inter,system-ui,sans-serif}" +
     ".gin-panel .gin-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 14px}" +
     ".gin-ed .gin-thumb{position:relative;width:84px;height:104px;overflow:hidden;border-radius:8px;background:#ddd}" +
     ".gin-ed .gin-thumb img{width:100%;height:100%;object-fit:cover}" +
@@ -74,7 +74,7 @@
     ".gin-fig{margin:22px 0}" +
     ".gin-fig img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover}" +
     ".gin-panel{margin-top:30px;border-top:1px solid rgba(42,33,24,.2);padding-bottom:calc(60px + env(safe-area-inset-bottom,0px)) !important}" +
-    ".gin-note{max-width:620px;margin:0 auto;padding:4px 22px 10px;font:400 14px/1.5 Inter,system-ui,sans-serif;opacity:.75}" +
+    ".gin-note{max-width:620px;margin:0 auto;padding:4px 22px 10px;font:400 14px/1.5 Inter,system-ui,sans-serif}" +
     /* Eingabestellen: wie der fertige Text, leer drei dezent blinkende Punkte und leise der Hinweis */
     ".gin-ce{outline:none;min-height:1.3em;cursor:text;-webkit-user-select:text;user-select:text}" +
     ".gin-ce:empty::before{content:'\\2022\\2022\\2022';font:400 18px/1 Inter,system-ui,sans-serif;letter-spacing:.18em;vertical-align:middle;animation:ginblink 1.4s ease-in-out infinite}" +
@@ -83,7 +83,7 @@
     "@keyframes ginblink{0%,100%{opacity:.6}50%{opacity:.12}}" +
     ".gin-dd{display:block}" +
     /* Rahmen für Foto und Film, schon an ihrer Stelle im Layout */
-    ".gin-frame{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;box-sizing:border-box;margin:0;border:1.5px dashed rgba(42,33,24,.32);background:rgba(42,33,24,.05);color:rgba(42,33,24,.62);text-align:center;cursor:pointer}" +
+    ".gin-frame{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;box-sizing:border-box;margin:0;border:1.5px dashed rgba(42,33,24,.32);background:rgba(42,33,24,.05);color:#2A2118;text-align:center;cursor:pointer}" +
     ".gin-frame span{font:600 20px/1.2 'Playfair Display',Georgia,serif}" +
     ".gin-frame small{font:400 13px/1.4 Inter,system-ui,sans-serif;padding:0 24px}" +
     ".gin-frame--film{aspect-ratio:9/16;max-height:72vh;background:rgba(42,33,24,.1)}" +
@@ -95,6 +95,7 @@
     ".gin-move{position:absolute;right:10px;top:10px;z-index:3;display:flex;gap:4px;align-items:center;padding:4px 4px 4px 10px;border-radius:999px;background:#F3EEE4;box-shadow:0 2px 8px rgba(0,0,0,.15);font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase}" +
     ".gin-move button{width:28px;height:28px;border:0;border-radius:50%;background:#2A2118;color:#F3EEE4;font-size:15px;cursor:pointer}" +
     ".gin-move button:disabled{opacity:.25}" +
+    ".gin-cta{background:#2A2118 !important;color:#F3EEE4 !important;border-color:#2A2118 !important}" +
     ".gin-mic.is-on{background:#C7413B !important;color:#fff !important;border-color:#C7413B !important}" +
     ".gin-wide{width:100%}";
 
@@ -145,8 +146,8 @@
     load().then(function (list0) {
       /* Admins: neuer Beitrag. Nutzer: eigenes Porträt einreichen (eins je Person, bis zur Freigabe änderbar) */
       var ownAny = list0.filter(mine)[0];
-      if (isAdmin()) top.innerHTML = '<button type="button" class="gin-new" data-gin-new>Neuer Beitrag</button>';
-      else if (!ownAny) top.innerHTML = '<button type="button" class="gin-new" data-gin-new>Deine Geschichte einreichen</button>';
+      if (isAdmin()) top.innerHTML = '<button type="button" class="gin-new gin-cta" data-gin-new>Neuer Beitrag</button>';
+      else if (!ownAny) top.innerHTML = '<button type="button" class="gin-new gin-cta" data-gin-new>Deine Geschichte einreichen</button>';
       else if (!ownAny.published) top.innerHTML = '<button type="button" class="gin-new" data-gin-new>Dein Beitrag: ' + esc(STATUS[stOf(ownAny)] || "") + " · bearbeiten</button>";
       if (!list0.length) {
         list.innerHTML = '<p class="gin-empty">' + (isAdmin() ? "Noch keine Beiträge. Leg den ersten über „Neuer Beitrag“ an." : "Die ersten Porträts kommen bald.") + "</p>";
@@ -229,7 +230,7 @@
     page.innerHTML = '<div class="gin-page__bar"><button type="button" data-gin-close>Schließen</button>' +
       (canEdit ? '<button type="button" data-gin-edit>' + (isAdmin() && stOf(r) === "eingereicht" ? "Prüfen" : "Bearbeiten") + "</button>" : "") + "</div>" +
       '<article class="gin-art">' + layoutOf(r).map(function (k) { return blockHtml(k, r, false); }).join("") +
-      (r.account_id && host.openProfile ? '<div class="gin-body"><button type="button" class="gin-profile" data-gin-profile>Profil von ' + esc(String(r.name || "").split(" ")[0]) + " ansehen</button></div>" : "") +
+      (r.account_id && host.openProfile ? '<div class="gin-body"><button type="button" class="gin-profile gin-cta" data-gin-profile>Profil von ' + esc(String(r.name || "").split(" ")[0]) + " ansehen</button></div>" : "") +
       "</article>";
     document.body.appendChild(page);
     page.addEventListener("click", function (e) {
@@ -313,7 +314,7 @@
       }).join("");
       page.innerHTML = '<div class="gin-page__bar"><button type="button" data-ge="cancel">Abbrechen</button>' +
         (speech ? '<button type="button" data-ge="mic" class="gin-mic" aria-label="Diktieren">Diktieren</button>' : "") +
-        '<button type="button" data-ge="save">Speichern</button></div>' +
+        '<button type="button" class="gin-cta" data-ge="save">Speichern</button></div>' +
         (!admin ? '<p class="gin-note">So sieht Dein Beitrag aus. Tipp auf die Punkte und schreib, füg Text ein oder diktier ihn. Wir lesen jede Einreichung, bearbeiten sie bei Bedarf und geben sie frei.</p>' : "") +
         (d.review_note && stNow === "abgelehnt" ? '<p class="gin-note"><b>Rückmeldung:</b> ' + esc(d.review_note) + "</p>" : "") +
         (admin && r ? '<p class="gin-note">Status: ' + esc(STATUS[stNow] || "Veröffentlicht") + "</p>" : "") +
@@ -331,8 +332,8 @@
             '<div class="gin-row" data-acc-res></div>' +
             '<label class="gin-check"><input type="checkbox" data-ge-pub' + (d.published ? " checked" : "") + " /> Veröffentlicht, für alle sichtbar</label>" +
             '<label>Reihenfolge in der Liste (kleine Zahl steht oben)<input type="text" inputmode="numeric" data-ge-sort value="' + esc(d.sort || 0) + '" /></label>' +
-            (r && stNow === "eingereicht" ? '<div class="gin-row"><button type="button" class="gin-btn is-dark" data-ge="approve">Freigeben</button><button type="button" class="gin-btn" data-ge="reject">Ablehnen</button></div>' : "")
-          : '<div class="gin-row"><button type="button" class="gin-btn is-dark gin-wide" data-ge="submit">' + (stNow === "eingereicht" ? "Erneut einreichen" : "Zur Prüfung einreichen") + "</button></div>") +
+            (r && stNow === "eingereicht" ? '<div class="gin-row"><button type="button" class="gin-btn is-dark gin-cta" data-ge="approve">Freigeben</button><button type="button" class="gin-btn" data-ge="reject">Ablehnen</button></div>' : "")
+          : '<div class="gin-row"><button type="button" class="gin-btn is-dark gin-wide gin-cta" data-ge="submit">' + (stNow === "eingereicht" ? "Erneut einreichen" : "Zur Prüfung einreichen") + "</button></div>") +
         (r ? '<div class="gin-row"><button type="button" class="gin-btn" data-ge="delete">Beitrag löschen</button></div>' : "") +
         "</div>";
     }
