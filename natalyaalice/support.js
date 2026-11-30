@@ -306,15 +306,7 @@
           }).catch(function () {})
         );
       }
-      jobs.push(
-        createSupportEvent({
-          title: "Ernährung",
-          category: "alternative",
-          starts_at: startDay + "T19:00:00+01:00",
-          visibility: "privat",
-          item_type: "nutrition_log"
-        }).catch(function () {})
-      );
+      /* keine feste Ernährungs-Karte mehr: der Abend-Check erscheint zur Bettgehzeit (food-challenge.js) */
     } else if (type === "stempelkarte") {
       if (order && order.id && String(order.id).indexOf("local-") !== 0) {
         jobs.push(
@@ -913,11 +905,15 @@
       if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) start = today;
       var span = Number((nutritionOrder.meta && nutritionOrder.meta.days) || 28) || 28;
       var end = addDaysIso(start, Math.max(0, span - 1));
-      if (today >= start && today <= end) {
+      /* nur zur Bettgehzeit (bis 4 Uhr früh) und solange der Tag nicht abgeschlossen ist, nur für mich */
+      if (global.__goInitFood) global.__goInitFood();
+      var due = global.GoFood && GoFood.cardDue ? GoFood.cardDue() : null;
+      var cday = due ? due.day : today;
+      if (due && cday >= start && cday <= end) {
         out.push({
-          id: "nutrition-" + today,
+          id: "nutrition-" + cday,
           user_id: me(),
-          starts_at: today + "T19:00:00+01:00",
+          starts_at: due.startsAt,
           title: "Ernährung",
           note: state.nutritionPlan || "Tippe zum Protokollieren.",
           category: "alternative",

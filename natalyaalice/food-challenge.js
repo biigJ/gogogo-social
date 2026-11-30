@@ -7,7 +7,7 @@
  *   GoFood.openWeek()        Wochenplan je Wochentag im Layout von „Tage bearbeiten“: Events + Mahlzeiten, darunter je Tag eine leere Zeile zum Hinzufügen
  *   GoFood.openDay(iso)      Tagesprotokoll: gegessen, verbraucht, Bilanz; Zeitleiste aus Events, geplanten und eingetragenen Mahlzeiten, Bewegung
  *   GoFood.mountPlus(el, owned)  Plus-Seite: Stand, Heute, Wochenplan, einladen, Coach; Einladungen annehmen
- *   GoFood.cardInfo(iso)     Karte in Aktuell: Titel/Text (ab 30 Min vor Bettgehzeit „Abend-Check“)
+ *   GoFood.cardInfo(iso)     Karte in Aktuell: Titel/Text; GoFood.cardDue() → Karte nur ab Bettgehzeit bis 4 Uhr, solange der Tag offen ist
  *
  * Verbrauch = Grundverbrauch + erledigte Events (Minuten × kcal/Min je Art, Schritte × 0,04) + eingetragene Bewegung.
  * Kalorien der Mahlzeiten: Schätzung aus dem Text (host.estimate); KI-Berechnung kommt später.
@@ -22,6 +22,7 @@
   var MOVES = [["Gehen", 4], ["Laufen", 10], ["Rad", 7], ["Kraft", 6], ["Schwimmen", 8], ["Haushalt / Garten", 4], ["Sonstiges", 5]];
   var KCAL_MIN = { kraft: 6, ausdauer: 9, zirkel: 10, alternative: 4 };
   var WD_ORDER = [1, 2, 3, 4, 5, 6, 0];
+  var GOALS = [[0, "Halten (kein Defizit)"], [300, "300 kcal"], [500, "500 kcal"], [750, "750 kcal"]];
   var WD_SHORT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 
   function rest(p, o) { return host.rest(p, o); }
@@ -53,25 +54,46 @@
   /* ---------- Einstellungen ---------- */
   function loadSettings() {
     if (!me()) return Promise.resolve({ bedtime: "22:30", bmr: 0 });
-    return rest("go_food_settings?account_id=eq." + encodeURIComponent(me()) + "&select=bedtime,bmr").then(function (r) {
-      settings = (r && r[0]) || { bedtime: "22:30", bmr: 0 };
+    return rest("go_food_settings?account_id=eq." + encodeURIComponent(me()) + "&select=bedtime,bmr,goal_deficit").then(function (r) {
+      settings = (r && r[0]) || { bedtime: "22:30", bmr: 0, goal_deficit: 500 };
       return settings;
     }).catch(function () { settings = settings || { bedtime: "22:30", bmr: 0 }; return settings; });
   }
   function saveSettings(patch) {
-    settings = Object.assign({ bedtime: "22:30", bmr: 0 }, settings || {}, patch || {});
+    settings = Object.assign({ bedtime: "22:30", bmr: 0, goal_deficit: 500 }, settings || {}, patch || {});
     return rest("go_food_settings?on_conflict=account_id", {
       method: "POST", prefer: "resolution=merge-duplicates,return=minimal",
-      body: { account_id: me(), bedtime: settings.bedtime, bmr: settings.bmr || null, updated_at: new Date().toISOString() }
+      body: { account_id: me(), bedtime: settings.bedtime, bmr: settings.bmr || null, goal_deficit: Number(settings.goal_deficit) || 0, updated_at: new Date().toISOString() }
     });
   }
   function bmrNow() { return Number((settings && settings.bmr) || (host.getBmr && host.getBmr()) || 0) || 0; }
-  /* Abend-Check: ab 30 Min vor Bettgehzeit bis 4 Uhr früh */
+  function goal() { return settings && settings.goal_deficit != null ? Number(settings.goal_deficit) : 500; }
+  /* Abend-Check: ab der Bettgehzeit bis 4 Uhr früh (nach Mitternacht gilt noch der Vortag) */
   function isEvening() {
     var b = String((settings && settings.bedtime) || "22:30").split(":");
     var bed = Number(b[0]) * 60 + Number(b[1] || 0);
     var n = nowHHMM().split(":"), now = Number(n[0]) * 60 + Number(n[1]);
-    return now >= bed - 30 || now < 4 * 60;
+    if (bed < 240) return now >= bed && now < 240;
+    return now >= bed || now < 240;
+  }
+  function checkDay() {
+    var n = nowHHMM().split(":");
+    return Number(n[0]) < 4 ? addDays(todayIso(), -1) : todayIso();
+  }
+  /* Karte in Aktuell: nur zur Bettgehzeit und solange der Tag offen ist */
+  function cardDue() {
+    if (!settings || !isEvening()) return null;
+    var d = checkDay();
+    var c = dayCache[d];
+    if (!c) { loadDay(d).then(function (x) { if (!x.closed) notifyChange(); }).catch(function () {}); return null; }
+    if (c.closed) return null;
+    return { day: d, startsAt: d + "T" + (settings.bedtime || "22:30") + ":00" + berlinOffset(d) };
+  }
+  function goalLine(diff) {
+    var g = goal();
+    var def = -diff;
+    if (!g) return Math.abs(diff) <= 150 ? "Ziel halten ✓" : "Ziel halten: " + (diff > 0 ? "+" : "") + fmt(diff) + " kcal";
+    return def >= g ? "Ziel Defizit " + fmt(g) + " kcal ✓" : "Ziel Defizit " + fmt(g) + " kcal: noch " + fmt(g - def) + " kcal";
   }
 
   /* ---------- Daten eines Tages ---------- */
@@ -290,13 +312,13 @@
     return '<div class="gfood__bal"><div><b>' + fmt(d.eat) + "</b><span>gegessen</span></div><div><b>" + fmt(d.burn) + "</b><span>verbraucht</span></div>" +
       "<div><b>" + (diff > 0 ? "+" : "") + fmt(diff) + "</b><span>" + (diff > 0 ? "Überschuss" : "Defizit") + "</span></div></div>" +
       '<div class="gfood__bar"><i class="' + (d.eat > d.burn ? "is-over" : "") + '" style="width:' + pct + '%"></i></div>' +
-      '<p class="gfood__note">Verbrauch = Grundverbrauch ' + fmt(d.bmr) + " kcal" + (d.bmr ? "" : " (fehlt, unter Einstellungen eintragen)") + " + Bewegung " + fmt(d.act) + " kcal. Werte geschätzt.</p>";
+      '<p class="gfood__note"><b>' + esc(goalLine(diff)) + "</b><br>Verbrauch = Grundverbrauch " + fmt(d.bmr) + " kcal" + (d.bmr ? "" : " (fehlt, unter Einstellungen eintragen)") + " + Bewegung " + fmt(d.act) + " kcal. Werte geschätzt.</p>";
   }
   function openDay(iso) {
     iso = iso || todayIso();
     var ch = host.challenge ? host.challenge() : null;
-    Promise.all([settings ? Promise.resolve(settings) : loadSettings(), loadDay(iso), loadPeers()]).then(function (r) {
-      var d = r[1], peers = r[2] || [];
+    Promise.all([settings ? Promise.resolve(settings) : loadSettings(), loadDay(iso)]).then(function (r) {
+      var d = r[1];
       var done = {};
       d.logs.forEach(function (l) { if (l.plan_id) done[l.plan_id] = true; });
       var items = [];
@@ -317,7 +339,7 @@
           (l.text ? '<span class="gfood__txt">' + esc(l.text) + "</span>" : "") + "</div><span></span></button>" });
       });
       items.sort(function (a, b) { return String(a.t).localeCompare(String(b.t)); });
-      var evening = iso === todayIso() && isEvening();
+      var evening = iso === checkDay() && isEvening();
       var head = (ch && !ch.over ? "Tag " + Math.min(ch.day - (Date.parse(todayIso()) - Date.parse(iso)) / 864e5, ch.days) + " von " + ch.days + " · " : "") + dayLabel(iso);
       sheet('<h2 class="gfood__title">' + (evening && !d.closed ? "Abend-Check" : "Tagesprotokoll") + '</h2><p class="gfood__sub">' + esc(head) +
         (evening && !d.closed ? " · Trag ein, was noch fehlt, dann schließ den Tag ab." : "") + "</p>" +
@@ -325,7 +347,7 @@
         '<div class="wr-days wr-days--all">' + (items.length ? items.map(function (x) { return x.h; }).join("") : '<p class="gfood__note">Noch nichts eingetragen. Iss, sprich es ein, fertig.</p>') + "</div>" +
         '<div class="gfood__btns"><button type="button" class="gfood__btn is-dark" data-gf-new="meal">Mahlzeit eintragen</button><button type="button" class="gfood__btn" data-gf-new="move">Bewegung eintragen</button>' +
         (d.closed ? '<button type="button" class="gfood__btn is-wide" disabled>Tag abgeschlossen ✓</button>' : '<button type="button" class="gfood__btn is-wide" data-gf-close-day>Tag abschließen</button>') + "</div>" +
-        (peers.length ? '<p class="gfood__h">Mit Dir dabei</p><div data-gf-peers>' + peers.map(function (p) { return '<div class="gfood__peer"><b>' + esc(p.name) + "</b><span>lädt …</span></div>"; }).join("") + "</div>" : "") +
+        '<p class="gfood__note">Alles hier ist privat. Erst mit „Tag abschließen“ geht eine Zusammenfassung an Dich und die Eingeladenen.</p>' +
         closeBtn(), function (e, root) {
         var t = e.target.closest ? e.target : null;
         if (!t) return;
@@ -365,21 +387,34 @@
           return;
         }
         if (t.closest("[data-gf-close-day]")) {
-          GoDialog.confirm("Tag abschließen?", { body: "Gegessen " + fmt(d.eat) + " kcal, verbraucht " + fmt(d.burn) + " kcal. Du kannst danach weiter eintragen.", ok: "Abschließen", cancel: "Abbrechen" }).then(function (y) {
+          var sum = summaryText(d);
+          GoDialog.confirm("Tag abschließen und Zusammenfassung posten?", { body: sum + "\n\nGeht an Dich und alle, die mitmachen.", ok: "Abschließen", cancel: "Abbrechen" }).then(function (y) {
             if (!y) return;
             rest("go_food_days?on_conflict=account_id,day", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { account_id: me(), day: iso } })
-              .then(function () { toast("Tag abgeschlossen"); reopen(); }).catch(fail);
+              .then(function () { return postSummary(sum); })
+              .then(function () { toast("Tag abgeschlossen, Zusammenfassung gepostet"); reopen(); }).catch(fail);
           });
         }
       });
-      /* Mitmachende: was sie an diesem Tag gegessen haben, abgeschlossen ja/nein */
-      peers.forEach(function (p, i) {
-        loadDay(iso, p.id).then(function (pd) {
-          var box = document.querySelectorAll("[data-gf-peers] .gfood__peer")[i];
-          if (box) box.lastChild.textContent = fmt(pd.eat) + " kcal gegessen" + (pd.act ? " · −" + fmt(pd.act) + " Bewegung" : "") + (pd.closed ? " · ✓" : "");
-        });
-      });
     }).catch(fail);
+  }
+  /* Zusammenfassung nach dem Abend-Check: gegessen, trainiert, Bilanz, Ziel */
+  function summaryText(d) {
+    var meals = d.logs.filter(function (l) { return l.kind !== "move"; });
+    var moves = d.events.filter(function (e) { return e.status === "erledigt"; }).map(function (e) {
+      return String(e.title || "Training").replace(/^[^A-Za-zÄÖÜäöü0-9]+\s*/, "") + " (−" + fmt(eventBurn(e)) + ")";
+    }).concat(d.logs.filter(function (l) { return l.kind === "move"; }).map(function (l) { return (l.title || "Bewegung") + " " + (l.text || "") + " (−" + fmt(l.kcal) + ")"; }));
+    var diff = d.eat - d.burn;
+    return "🥗 Abend-Check " + dayLabel(d.iso).replace("Heute", new Date(d.iso + "T12:00:00Z").toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "numeric" })) + "\n" +
+      "Gegessen " + fmt(d.eat) + " kcal" + (meals.length ? ": " + meals.map(function (l) { return (l.title || "Mahlzeit") + " " + String(l.text || "").slice(0, 60) + " (" + fmt(l.kcal) + ")"; }).join(", ") : "") + "\n" +
+      "Trainiert: " + (moves.length ? moves.join(", ") : "nichts eingetragen") + "\n" +
+      "Verbraucht " + fmt(d.burn) + " kcal · " + (diff > 0 ? "Überschuss " + fmt(diff) : "Defizit " + fmt(-diff)) + " kcal · " + goalLine(diff);
+  }
+  function postSummary(text) {
+    return loadPeers().then(function (peers) {
+      return rest("go_aktuell_posts", { method: "POST", prefer: "return=minimal",
+        body: { author_id: me(), audience: "team", recipients: peers.map(function (p) { return p.id; }), body: String(text).slice(0, 2000) } });
+    });
   }
   function pick(v) {
     var o = { at: v.at || null, title: v.title || "", text: v.text || "", kcal: Math.round(v.kcal || 0) };
@@ -447,7 +482,8 @@
       body: "Warum: Du siehst jeden Tag, was Du isst und was Du verbrauchst. Nach 4 Wochen kennst Du Deine Muster.\n\n" +
         "So geht's:\n1. Mahlzeiten einsprechen, wenn Du isst (oder im Wochenplan vorplanen und abhaken).\n2. Trainings aus Deinen Events zählen automatisch.\n" +
         "3. Zur Bettgehzeit kommt der Abend-Check: Rest eintragen, Bewegung ergänzen, Tag abschließen.\n\n" +
-        "Dafür brauchst Du: Deinen Grundverbrauch und eine Bettgehzeit.",
+        "Alles bleibt privat. Erst nach dem Abend-Check geht eine Zusammenfassung an Dich und die Eingeladenen.\n\n" +
+        "Dafür brauchst Du: Deinen Grundverbrauch, Dein Ziel-Defizit und eine Bettgehzeit.",
       ok: "Weiter", cancel: "Abbrechen"
     }).then(function (y) {
       if (!y) return null;
@@ -455,12 +491,17 @@
       return GoDialog.prompt("Grundverbrauch in kcal pro Tag", cur ? String(cur) : "1800", { type: "number", ok: "Weiter" }).then(function (v) {
         if (v == null) return null;
         var n = Math.max(800, Math.min(5000, Number(String(v).replace(",", ".")) || 0));
-        return GoDialog.choose("Wann gehst Du meist schlafen?", bedtimes.map(function (t) { return { label: t + " Uhr", value: t }; }), { sub: "30 Minuten vorher kommt der Abend-Check." }).then(function (bed) {
+        var g = 500;
+        return GoDialog.choose("Welches Defizit pro Tag ist Dein Ziel?", GOALS.map(function (x) { return { label: x[1], value: String(x[0]) }; }), { sub: "Defizit = weniger essen als verbrauchen. 500 kcal am Tag sind etwa ein halbes Kilo pro Woche." }).then(function (gv) {
+          if (gv == null) return null;
+          g = Number(gv) || 0;
+          return GoDialog.choose("Wann gehst Du meist schlafen?", bedtimes.map(function (t) { return { label: t + " Uhr", value: t }; }), { sub: "Dann kommt der Abend-Check." });
+        }).then(function (bed) {
           if (!bed) return null;
           return Promise.resolve(host.start ? host.start() : null).then(function (ok) {
             if (ok === false) return null;
             if (host.setBmr) host.setBmr(n);
-            return saveSettings({ bmr: n, bedtime: bed }).catch(function () {}).then(function () {
+            return saveSettings({ bmr: n, bedtime: bed, goal_deficit: g }).catch(function () {}).then(function () {
               return GoDialog.choose("Los geht's. Mahlzeiten jetzt vorplanen?", [{ label: "Wochenplan öffnen", value: "week" }, { label: "Freunde einladen", value: "inv" }, { label: "Später", value: "" }]);
             }).then(function (next) {
               if (next === "week") openWeek();
@@ -492,9 +533,10 @@
       }).join("");
       if (owned && ch) {
         var end = ch.end ? new Date(ch.end + "T12:00:00Z").toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "numeric" }) : "";
-        html += '<p class="gfood-plus__stand"><b>Tag ' + Math.min(ch.day, ch.days) + " von " + ch.days + "</b>" + (end ? " · bis " + esc(end) : "") + "<br>Abend-Check um " + esc((settings && settings.bedtime) || "22:30") + " Uhr</p>" +
+        html += '<p class="gfood-plus__stand"><b>Tag ' + Math.min(ch.day, ch.days) + " von " + ch.days + "</b>" + (end ? " · bis " + esc(end) : "") + "<br>" + esc(goal() ? "Ziel: Defizit " + fmt(goal()) + " kcal" : "Ziel: Gewicht halten") + " · Abend-Check um " + esc((settings && settings.bedtime) || "22:30") + " Uhr</p>" +
           '<div class="gfood-plus__grid"><button type="button" class="gfood__btn is-dark is-wide" data-gf-today>Heute</button>' +
-          '<button type="button" class="gfood__btn" data-gf-week>Wochenplan</button><button type="button" class="gfood__btn" data-gf-bed>Bettgehzeit</button>' +
+          '<button type="button" class="gfood__btn" data-gf-week>Wochenplan</button><button type="button" class="gfood__btn" data-gf-goal>Ziel</button>' +
+          '<button type="button" class="gfood__btn is-wide" data-gf-bed>Bettgehzeit</button>' +
           '<button type="button" class="gfood__btn" data-gf-inv>Freunde einladen</button><button type="button" class="gfood__btn" data-gf-coach>Coach hinzufügen</button></div>';
         var others = buddies.filter(function (b) { return b.status !== "declined" && !(b.status === "pending" && String(b.member_id) === me()); });
         if (others.length) {
@@ -520,9 +562,16 @@
       if (dd) { openDay(dd.getAttribute("data-gf-day")); return; }
       if (t.closest("[data-gf-bed]")) {
         var times = ["21:00", "21:30", "22:00", "22:30", "23:00", "23:30", "00:00"];
-        GoDialog.choose("Bettgehzeit", times.map(function (x) { return { label: x + " Uhr", value: x }; }), { sub: "30 Minuten vorher kommt der Abend-Check." }).then(function (bt) {
+        GoDialog.choose("Bettgehzeit", times.map(function (x) { return { label: x + " Uhr", value: x }; }), { sub: "Dann kommt der Abend-Check." }).then(function (bt) {
           if (!bt) return;
           saveSettings({ bedtime: bt }).then(function () { toast("Abend-Check um " + bt); mountPlus(el, owned); notifyChange(); }).catch(fail);
+        });
+        return;
+      }
+      if (t.closest("[data-gf-goal]")) {
+        GoDialog.choose("Ziel-Defizit pro Tag", GOALS.map(function (x) { return { label: x[1] + (x[0] === goal() ? " ✓" : ""), value: String(x[0]) }; }), { sub: "Defizit = weniger essen als verbrauchen." }).then(function (gv) {
+          if (gv == null) return;
+          saveSettings({ goal_deficit: Number(gv) || 0 }).then(function () { mountPlus(el, owned); notifyChange(); }).catch(fail);
         });
         return;
       }
@@ -563,7 +612,7 @@
   function cardInfo(iso) {
     iso = iso || todayIso();
     var c = dayCache[iso];
-    var evening = iso === todayIso() && isEvening();
+    var evening = iso === checkDay() && isEvening();
     if (!c) { loadDay(iso).then(function () { notifyChange(); }).catch(function () {}); }
     if (evening && !(c && c.closed)) return { title: "Abend-Check", text: "Trag ein, was heute noch fehlt, und schließ den Tag ab." };
     if (c) return { title: "Ernährung", text: fmt(c.eat) + " kcal gegessen · " + fmt(c.burn) + " kcal verbraucht" + (c.closed ? " · ✓" : "") };
@@ -571,7 +620,8 @@
   }
 
   global.GoFood = {
-    init: function (h) { host = h; loadSettings(); },
+    init: function (h) { host = h; loadSettings().then(notifyChange); },
+    cardDue: cardDue,
     onboard: onboard,
     openWeek: openWeek,
     openDay: openDay,

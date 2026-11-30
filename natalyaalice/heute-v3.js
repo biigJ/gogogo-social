@@ -3344,6 +3344,8 @@
         ev.item_type === "nutrition_log" ||
         (supportLike && /ernährung|ernaehrung/i.test(String(ev.title || "")))
       ) {
+        /* 4 Wochen Ernährung: keine feste 19-Uhr-Karte mehr; der Abend-Check kommt zur Bettgehzeit (support.js / food-challenge.js) */
+        if (global.GoFood) return;
         nutritionDays[dayKey(ev.starts_at)] = true;
         item = {
           kind: "nutrition",
