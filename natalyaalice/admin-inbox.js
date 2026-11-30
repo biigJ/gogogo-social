@@ -190,6 +190,7 @@
     ".ga-tabs::-webkit-scrollbar{display:none}" +
     ".ga-tabs button{flex:none;border:0;background:none;padding:6px 16px 12px;margin:0 0 -1px;border-bottom:2px solid transparent;color:rgba(42,33,24,.5);font-family:'Playfair Display',Georgia,serif !important;font-size:22px !important;font-weight:600 !important;line-height:1.2;white-space:nowrap;cursor:pointer}" +
     ".ga-tabs button:hover{color:#2A2118}.ga-tabs button.is-on{color:#2A2118;border-bottom-color:#2A2118}" +
+    ".ga-tabs button.has-new::after,.ga-menu button.has-new::after{content:'';display:inline-block;width:8px;height:8px;margin:0 0 0 6px;border-radius:50%;background:#C7413B;vertical-align:super}" +
     ".ga-tabs .ga-tabsep{flex:none;width:1px;height:22px;margin-bottom:6px;background:rgba(42,33,24,.25)}}" +
     ".ga-round{width:31px;height:31px;padding:0;border:1px solid #2A2118;border-radius:50%;display:grid;place-items:center;background:transparent;color:#2A2118;cursor:pointer}" +
     ".ga-round.ga-burger{border:0;border-radius:0}" +
@@ -355,17 +356,20 @@
       .catch(function () { if (st) { st.reports = []; paint(); } });
   }
   function paintReports() {
-    if (!st.reports) { loadReports(); return ""; }
-    if (st.reports === "loading" || !st.reports.length) return "";
-    return '<h3 class="ga-h3">Gemeldet</h3>' + st.reports.map(function (r) {
+    if (!st.reports) { loadReports(); return '<p class="cp-hint">Lädt …</p>'; }
+    if (st.reports === "loading") return '<p class="cp-hint">Lädt …</p>';
+    if (!st.reports.length) return '<p class="cp-hint">Keine offenen Meldungen. Gemeldet werden kann über ••• am Event, „Person melden“ im Profil und lange Drücken auf Bubble-Nachrichten.</p>';
+    return '<p class="cp-hint">Offene Meldungen. Nach Nutzungsbedingungen §10: zeitnah prüfen, Maßnahme der betroffenen Person begründen.</p>' + st.reports.map(function (r) {
       var a = { name: r.author_name, photo_url: r.author_photo };
       var media = r.media_url
         ? (/\.(mp4|mov|webm)(\?|$)/i.test(r.media_url)
             ? '<video src="' + esc(r.media_url) + '" controls playsinline preload="metadata" style="display:block;width:100%;max-height:220px;margin-top:6px;border-radius:10px"></video>'
             : '<img src="' + esc(r.media_url) + '" alt="" style="display:block;max-width:100%;max-height:220px;margin-top:6px;border-radius:10px" />')
         : "";
+      var what = r.kind === "profile" ? "Profil" : r.kind === "event" ? "Event" + (r.event_title ? ": " + r.event_title : "") : "Bubble-Nachricht";
       return '<div class="ga-item" style="align-items:flex-start">' + face(a) +
         '<div class="ga-copy"><p><b>' + esc(r.author_name || "?") + "</b>" + (r.author_blocked_at ? ' <span class="ga-new">gesperrt</span>' : "") + "</p>" +
+        '<span class="ga-when"><b>' + esc(what) + "</b>" + (r.reason ? " · " + esc(r.reason) : "") + "</span>" +
         (r.body ? '<span class="ga-msg" style="white-space:pre-wrap">„' + esc(r.body) + '“</span>' : "") + media +
         '<span class="ga-when">Gemeldet von ' + esc(r.reporter_name || "?") + " · " + esc(when(r.created_at)) +
         " · dabei seit " + esc(when(r.author_since)) + " · " + esc(String(r.author_messages || 0)) + " Nachrichten · " +
@@ -414,7 +418,7 @@
     var seen = {};
     return arr.filter(function (x) { if (!x || seen[x]) return false; seen[x] = 1; return true; });
   }
-  var NEWS_KIND = [["account", "Neu dabei"], ["feedback", "Feedback"], ["coach", "Coach-Anfrage"], ["booking", "Buchung"], ["report", "Gemeldet"]];
+  var NEWS_KIND = [["account", "Neu dabei"], ["feedback", "Feedback"], ["coach", "Coach-Anfrage"], ["booking", "Buchung"]];
   function paintNews() {
     var since = st.seenBefore;
     var all = items(st.data);
@@ -444,7 +448,7 @@
       ["who", "Person", uniq(all.map(function (it) { return String(it.a.name || ""); })).sort(function (x, y) { return x.localeCompare(y, "de"); }).map(function (x) { return [x, x]; })],
       ["seen", "Status", [["new", "neu"], ["old", "gelesen"]]]
     ], f.kind === "report" ? 0 : list.length, all.length, "Nachrichten");
-    var showReports = !f.kind || f.kind === "report";
+    var showReports = false; /* Meldungen haben einen eigenen Reiter */
     if (f.kind === "report") list = [];
     var compose = (showReports ? paintReports() : "") + '<div class="ga-tk__top"><button type="button" class="ga-btn5" data-ga-broadcast="1">Mitteilung an alle</button></div>' +
       '<p class="cp-hint">Erscheint bei allen einmal mittig in Aktuell. Tippen schließt. Neue öffentliche Wochenpläne melden sich von selbst.</p>';
@@ -2342,6 +2346,7 @@
 
   var TABS = [
     { id: "news", label: "Nachrichten" },
+    { id: "reports", label: "Meldungen" },
     { id: "wa", label: "Erinnerungen" },
     { id: "coaches", label: "Nutzer" },
     { id: "analyse", label: "Analyse" },
@@ -2353,6 +2358,29 @@
     { id: "groups", label: "Gruppen" },
     { id: "tickets", label: "Tickets" }
   ];
+  /* Markierung am Reiter: neuer Inhalt seit dem letzten Wechsel dorthin (je Gerät) */
+  function tabSeenKey(id) { return "gogogo_admin_tab_seen_" + me() + "_" + id; }
+  function tabSeen(id) {
+    try {
+      var v = localStorage.getItem(tabSeenKey(id));
+      if (v == null && id !== "reports") { v = new Date().toISOString(); localStorage.setItem(tabSeenKey(id), v); }
+      return v || "";
+    } catch (e) { return ""; }
+  }
+  function markTabSeen(id) { try { localStorage.setItem(tabSeenKey(id), new Date().toISOString()); } catch (e) {} }
+  function tabNewest(id) {
+    var at = "";
+    function take(x) { x = String(x || ""); if (x > at) at = x; }
+    if (id === "news" && st.data) items(st.data).forEach(function (it) { take(it.at); });
+    if (id === "reports" && Array.isArray(st.reports)) st.reports.forEach(function (r) { take(r.created_at); });
+    if (id === "tickets" && Array.isArray(st.tickets)) st.tickets.forEach(function (t) { take(t.created_at); });
+    return at;
+  }
+  function tabHasNew(id) {
+    if (!st || st.tab === id) return false;
+    var n = tabNewest(id);
+    return !!n && n > tabSeen(id);
+  }
   function tabLabel(id) {
     var t = TABS.filter(function (x) { return x.id === id; })[0];
     return t ? t.label : "Admin";
@@ -2360,24 +2388,25 @@
   function paintMenu() {
     if (st && st.tabs) {
       st.tabs.innerHTML = '<button type="button" data-ga-close>Zurück zu Profil</button>' + TABS.map(function (t) {
-        return '<span class="ga-tabsep" aria-hidden="true"></span><button type="button" data-ga-tab="' + t.id + '" class="' + (st.tab === t.id ? "is-on" : "") + '">' + t.label + "</button>";
+        return '<span class="ga-tabsep" aria-hidden="true"></span><button type="button" data-ga-tab="' + t.id + '" class="' + (st.tab === t.id ? "is-on" : "") + (tabHasNew(t.id) ? " has-new" : "") + '">' + t.label + "</button>";
       }).join("");
     }
     if (!st || !st.menu) return;
     st.menu.innerHTML = TABS.map(function (t) {
-      return '<button type="button" data-ga-tab="' + t.id + '" class="' + (st.tab === t.id ? "is-on" : "") + '">' + t.label + "</button>";
+      return '<button type="button" data-ga-tab="' + t.id + '" class="' + (st.tab === t.id ? "is-on" : "") + (tabHasNew(t.id) ? " has-new" : "") + '">' + t.label + "</button>";
     }).join("");
   }
   function paint() {
     if (!st) return;
     if (st.title) st.title.textContent = tabLabel(st.tab);
+    markTabSeen(st.tab);
     paintMenu();
     if (st.error) {
       st.body.innerHTML = '<p class="cp-hint">' + esc(st.error) + "</p>";
       return;
     }
     var fa = document.activeElement, fq = fa && fa.getAttribute ? fa.getAttribute("data-ga-q") : null, fpos = fq ? fa.selectionStart : 0;
-    st.body.innerHTML = st.tab === "news" ? paintNews() : st.tab === "wa" ? paintWa() : st.tab === "ex" ? paintEx() : st.tab === "circles" ? paintOrgs("circle") : st.tab === "places" ? paintPlaces() : st.tab === "alts" ? paintAlts() : st.tab === "groups" ? paintOrgs("group") : st.tab === "tickets" ? paintTickets() : st.tab === "analyse" ? paintAnalyse() : paintCoaches();
+    st.body.innerHTML = st.tab === "reports" ? paintReports() : st.tab === "news" ? paintNews() : st.tab === "wa" ? paintWa() : st.tab === "ex" ? paintEx() : st.tab === "circles" ? paintOrgs("circle") : st.tab === "places" ? paintPlaces() : st.tab === "alts" ? paintAlts() : st.tab === "groups" ? paintOrgs("group") : st.tab === "tickets" ? paintTickets() : st.tab === "analyse" ? paintAnalyse() : paintCoaches();
     if (fq) {
       var back = st.body.querySelector('[data-ga-q="' + fq + '"]');
       if (back) { back.focus(); try { back.setSelectionRange(fpos, fpos); } catch (e) {} }
@@ -3280,6 +3309,8 @@
     document.body.classList.add("cp-open");
     st = { root: root, body: root.querySelector(".cp-body"), title: root.querySelector(".ga-bar h2"), menu: root.querySelector(".ga-menu"), tabs: root.querySelector(".ga-tabs"),
       tab: tab || "news", seenBefore: lastSeen(), data: null, accounts: [] };
+    /* Markierungen an den Reitern brauchen die Daten schon beim Öffnen */
+    setTimeout(function () { if (!st) return; if (!st.reports) loadReports(); if (!st.tickets) loadTickets(); }, 400);
     root.addEventListener("click", onClick);
     root.addEventListener("change", onChange);
     ["dragover", "dragleave", "drop"].forEach(function (ev) { root.addEventListener(ev, onPlaceDrag); });

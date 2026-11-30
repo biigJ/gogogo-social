@@ -6947,6 +6947,8 @@
     .profile-rating .gcr-stars svg { width: 18px; height: 18px; }
     .profile-rating__more { margin-left: 4px; text-decoration: underline; text-underline-offset: 3px; opacity: .75; }
     .go-coach-rating { margin: 4px 0 12px; }
+    .profile-report { display: block; margin: 28px auto 8px; padding: 6px 10px; border: 0; background: none; color: inherit; opacity: .55; font: 500 13px/1.2 Inter, system-ui, sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .profile-report[hidden] { display: none; }
     /* Meine Freunde, Quadrat: waagerechte Reihe statt Stapel (kein fester Stapel-Rahmen) */
     .friend-wallet.is-browse { height: auto !important; overflow: visible !important; scroll-snap-type: none !important; }
     /* Plus → Stressabbau: Zettel-Liste */
@@ -8545,6 +8547,7 @@
       <button type="button" class="profile-rating" id="profile-coach-rating-btn"></button>
     </div>
     <div class="profile-block" id="profile-places-block" hidden></div>
+    <button type="button" class="profile-report" id="profile-report" hidden>Person melden</button>
     <div class="profile-block profile-notes" id="profile-notes"></div>
   </section>
   <div class="hscroll-dock" id="hscroll-dock" hidden>
@@ -9193,10 +9196,10 @@
   <script src="/natalyaalice/orte.js?v=gor-2"></script>
   <script src="/natalyaalice/alternatives.js?v=alt-1"></script>
   <script src="/natalyaalice/coach-portal.js?v=cp-13"></script>
-  <script src="/natalyaalice/admin-inbox.js?v=ga-60-kpi"></script>
+  <script src="/natalyaalice/admin-inbox.js?v=ga-61-kpi"></script>
   <script src="/natalyaalice/coach-reviews.js?v=gcr-7"></script>
   <script src="/natalyaalice/coach-browse.js?v=gcb-4"></script>
-  <script src="/natalyaalice/friend-browse.js?v=gfb-3"></script>
+  <script src="/natalyaalice/friend-browse.js?v=gfb-4"></script>
   <script src="/natalyaalice/go-dialog.js?v=dlg-35"></script>
   <script src="/natalyaalice/go-usage.js?v=gus-5"></script>
   <script src="/natalyaalice/go-messages.js?v=msg-41"></script>
@@ -9204,7 +9207,7 @@
   <script src="/natalyaalice/go-zirkel-setup.js?v=gz-5"></script>
   <script src="/natalyaalice/ausdauer-timer.js?v=gtm-4"></script>
   <script src="/natalyaalice/share-card.js?v=sc-1"></script>
-  <script src="/natalyaalice/heute-v3.js?v=feed-243"></script>
+  <script src="/natalyaalice/heute-v3.js?v=feed-244"></script>
   <script src="/natalyaalice/go-chat.js?v=gch-6"></script>
   <script src="/natalyaalice/place-picker.js?v=pp-4"></script>
   <script src="/natalyaalice/woche-reels.js?v=woche-138"></script>
@@ -19621,7 +19624,7 @@
               list.replaceChild(walletState.el, wallet);
               wallet = walletState.el;
               wallet.hidden = false;
-              requestAnimationFrame(function () { if (wallet._fwLayout) wallet._fwLayout(); });
+              requestAnimationFrame(function () { if (wallet._fwLayout) wallet._fwLayout(); if (wallet._gfbRestore) wallet._gfbRestore(); });
               return;
             }
             wallet.hidden = !walletOn;
@@ -28267,6 +28270,7 @@
             /* Herz → „X möchte mitmachen“: Annehmen/Ablehnen wie beim Öffnen von Aktuell */
             promptJoinRequests: function () { try { promptJoinRequests(); } catch (eJR) {} },
             /* weitere Meldungen fürs Herz: Gruppenanfragen */
+            report: function (o) { return openReport(o); },
             heartNotices: function () {
               /* Coach: offene PT-Buchungen (go-pt-kalender.sql) */
               function loadPtRequests() {
@@ -28689,7 +28693,19 @@
           el.onclick = sum.n ? function () { GoCoachReviews.openAbout(coach); } : null;
         });
       }
+      /* Profil einer anderen Person: „Person melden“ unten */
+      function paintProfileReport(account) {
+        var b = document.getElementById("profile-report");
+        if (!b) return;
+        var other = !!(account && account.id && sessionAccount && String(account.id) !== String(sessionAccount.id));
+        b.hidden = !other;
+        b.onclick = other ? function () {
+          var nm = String(account.name || account.nickname || "Person").split(" ")[0];
+          openReport({ kind: "profile", target_id: String(account.id), author_id: String(account.id), label: nm, media_url: account.photo_url || null });
+        } : null;
+      }
       function paintProfileCoachRating(account) {
+        paintProfileReport(account);
         var block = document.getElementById("profile-coach-rating");
         var btn = document.getElementById("profile-coach-rating-btn");
         if (!block || !btn) return;
@@ -29032,6 +29048,27 @@
       }
       function saveProfileOrte() {
         saveProfileFields({ workout_places: profileOrte.list.slice(0, 12), workout_place: profileOrte.list[0] || "" });
+      }
+      /* Melden (Nutzungsbedingungen §10): Grund wählen, optional Text, bestätigen → go_reports, Admin → Meldungen */
+      var REPORT_REASONS = ["Belästigung oder Bedrohung", "Beleidigung oder Diskriminierung", "Sexuelle Annäherung gegen den Willen", "Spam oder Werbung",
+        "Unangemessenes Foto oder Video", "Falsches Profil", "Gefährlich für die Gesundheit", "Sonstiges"];
+      function openReport(o) {
+        if (!sessionMode || !sessionAccount || !window.GoDialog || !o) return Promise.resolve(false);
+        return GoDialog.choose("Warum meldest Du " + (o.label || "das") + "?", REPORT_REASONS.map(function (r) { return { label: r, value: r }; })).then(function (reason) {
+          if (!reason) return false;
+          return GoDialog.prompt("Magst Du kurz beschreiben, was passiert ist?", "", { placeholder: "Optional", ok: "Weiter", cancel: "Abbrechen", multiline: true }).then(function (txt) {
+            if (txt === null) return false;
+            return GoDialog.confirm((o.label || "Das") + " melden?", { body: "Grund: " + reason + ". Wir prüfen die Meldung und melden uns. Die gemeldete Person erfährt nicht, wer gemeldet hat.", ok: "Melden", cancel: "Abbrechen" }).then(function (yes) {
+              if (!yes) return false;
+              var note = String((txt && (txt.text || txt)) || "").trim().slice(0, 1000);
+              return rest("go_reports", { method: "POST", prefer: "return=minimal", body: {
+                kind: o.kind, target_id: o.target_id, author_id: o.author_id, reporter_id: sessionAccount.id,
+                reason: reason, body: [o.body || "", note ? "Hinweis: " + note : ""].filter(Boolean).join("\n\n").slice(0, 2000), media_url: o.media_url || null
+              } }).then(function () { gogogoToast("Gemeldet. Danke."); return true; })
+                .catch(function () { GoDialog.alert("Melden ging gerade nicht.", { body: "Schreib uns bitte an mail@bjgrope.de." }); return false; });
+            });
+          });
+        });
       }
       /* Schon auffindbar, aber ohne Zustimmung (vor go-findable-consent.sql): einmal nach dem Start fragen.
          Haken → Zustimmung speichern; Abbrechen → nicht mehr auffindbar */

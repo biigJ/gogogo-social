@@ -12,6 +12,8 @@
   "use strict";
 
   var host = null;
+  /* zuletzt angesehene Person je Ansicht: Team wird regelmäßig neu gebaut, die Reihe darf nicht auf den ersten springen */
+  var lastId = { friends: "", search: "" };
   var CSS =
     ".gfb-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;min-height:36px}" +
     ".gfb-top__label{font:600 14px/1.3 Inter,system-ui,sans-serif;opacity:.7;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
@@ -146,15 +148,23 @@
       track.innerHTML = list.map(function (p, i) { return pageHtml(p, i, mode); }).join("");
       var hand = track.querySelector("[data-gfb-hand]");
       if (hand) hand.style.color = isDark(bg) ? "#FFFFFF" : bg;
-      track.scrollLeft = 0;
+      restore();
       /* Coaches: Sterne mit Schnitt, Tipp → alle Bewertungen */
       [].forEach.call(track.querySelectorAll("[data-gfb-rate]"), function (b) {
         var pc = list.filter(function (x) { return String(x.id) === b.getAttribute("data-gfb-rate"); })[0];
         if (pc && host.coachRating) host.coachRating(b, pc);
       });
-      wave();
+      if (!lastId[mode]) wave();
     }
 
+    function restore() {
+      var want = lastId[st.mode] || "";
+      var idx = 0;
+      st.list.forEach(function (p, i) { if (String(p.id) === want) idx = i; });
+      var go = function () { track.scrollLeft = idx * (track.clientWidth || 0); };
+      go();
+      requestAnimationFrame(go);
+    }
     function wave() {
       var hand = track.querySelector("[data-gfb-hand]");
       if (!hand) return;
@@ -174,9 +184,7 @@
         if (st.mode !== "friends") return;
         var by = {};
         (rows || []).forEach(function (r) { by[String(r.id)] = r; });
-        var keep = track.scrollLeft;
         paint(base.map(function (p) { return Object.assign({}, p, by[String(p.id)] || {}); }), "friends", "");
-        track.scrollLeft = keep;
       }).catch(function () {});
     }
 
@@ -222,6 +230,8 @@
     track.addEventListener("scroll", function () {
       var hand = track.querySelector("[data-gfb-hand]");
       if (hand && track.scrollLeft > 8) hand.classList.add("is-gone");
+      var i = Math.round(track.scrollLeft / (track.clientWidth || 1));
+      if (st.list[i] && track.clientWidth) lastId[st.mode] = String(st.list[i].id);
     }, { passive: true });
     track.addEventListener("click", function (e) {
       var t = e.target.closest && e.target.closest("[data-gfb-hand],[data-gfb-ask],[data-gfb-open]");
@@ -246,6 +256,8 @@
       if (host.openProfile) host.openProfile(p, st.mode);
     });
 
+    /* nach Wiedereinhängen (Team neu gebaut): zur gemerkten Person */
+    el._gfbRestore = restore;
     showFriends();
     return { wave: wave, refresh: showFriends };
   }
