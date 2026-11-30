@@ -240,8 +240,21 @@
       if (st.mode === "search") showFriends();
       else search();
     });
+    /* Position merken nur bei echtem Wischen: Beim Neuaufbau von Community wird die Reihe umgehängt,
+       der Browser setzt scrollLeft auf 0 und meldet das als scroll. Ohne diese Sperre merkte sich die Ansicht
+       dann den ersten Freund und sprang nach ein paar Sekunden zurück. */
+    var userUntil = 0;
+    var touchOn = function () { userUntil = Infinity; };
+    var touchOff = function () { userUntil = Date.now() + 1200; };
+    track.addEventListener("touchstart", touchOn, { passive: true });
+    track.addEventListener("pointerdown", touchOn, { passive: true });
+    track.addEventListener("touchend", touchOff, { passive: true });
+    track.addEventListener("touchcancel", touchOff, { passive: true });
+    track.addEventListener("pointerup", touchOff, { passive: true });
+    track.addEventListener("wheel", touchOff, { passive: true });
     track.addEventListener("scroll", function () {
       if (Math.abs(track.scrollLeft - waveBase) > 8) hand.classList.add("is-gone");
+      if (Date.now() > userUntil) return;
       var i = Math.round(track.scrollLeft / (track.clientWidth || 1));
       if (st.list[i] && track.clientWidth) lastId[st.mode] = String(st.list[i].id);
     }, { passive: true });
