@@ -3078,7 +3078,63 @@
      3) Kommende (morgen zuerst, dann später; eigene vor fremden bei Gleichstand)
      4) Historie (Tagebuch+), neueste zuerst */
   /* Nachrichten aus der Sprechblase (go-aktuell-posts.sql): stehen in der Ansicht ihres Kreises und unter Alles */
+  /* Event-Kommentare im Chat: Kommentare zwischen zwei Personen unter einem Event stehen auch in ihrem Faden.
+     Je Kommentar: an reply_to_account, sonst an den Event-Besitzer; schreibt der Besitzer ohne Antwortbezug,
+     an alle, die unter dem Event kommentiert haben. Nachrichten tragen _ev (Titel, Foto, Datum) für den Kopf im Chat. */
+  var EC_COLS = "id,event_id,account_id,text,created_at,reply_to,reply_to_account,events(id,user_id,title,photo_url,starts_at,category)";
+  function loadEventChat() {
+    var my = me();
+    if (!my) { state.ecMsgs = []; return Promise.resolve(); }
+    var id = encodeURIComponent(my);
+    var none = function () { return []; };
+    return Promise.all([
+      rest("event_comments?select=" + EC_COLS + "&or=(account_id.eq." + id + ",reply_to_account.eq." + id + ")&order=created_at.desc&limit=300").catch(none),
+      rest("event_comments?select=" + EC_COLS.replace("events(", "events!inner(") + "&events.user_id=eq." + id + "&order=created_at.desc&limit=300").catch(none)
+    ]).then(function (r) {
+      /* alle Kommentare der Events, unter denen ich mitrede (auch Besitzer-Kommentare ohne Antwortbezug) */
+      var evIds = {};
+      r[0].forEach(function (c) { if (c.event_id) evIds[c.event_id] = 1; });
+      var ids = Object.keys(evIds).slice(0, 80);
+      var more = ids.length ? rest("event_comments?select=" + EC_COLS + "&event_id=in.(" + ids.map(encodeURIComponent).join(",") + ")&order=created_at.desc&limit=500").catch(none) : Promise.resolve([]);
+      return more.then(function (r3) { return r[0].concat(r[1], r3); });
+    }).then(function (all) {
+      var seen = {}, list = [];
+      all.forEach(function (c) { if (c && c.id && !seen[c.id] && c.events) { seen[c.id] = 1; list.push(c); } });
+      var byEv = {};
+      list.forEach(function (c) { (byEv[c.event_id] = byEv[c.event_id] || []).push(c); });
+      var out = [];
+      list.forEach(function (c) {
+        var ev = c.events, owner = String(ev.user_id || ""), a = String(c.account_id || "");
+        var to = [];
+        if (c.reply_to_account && String(c.reply_to_account) !== a) to = [String(c.reply_to_account)];
+        else if (a !== owner) to = [owner];
+        /* automatische Hinweise des Besitzers (Startzeit/Ort geändert) nicht in jeden Chat */
+        else if (/^(Startzeit|Ort) geändert:/.test(String(c.text || ""))) to = [];
+        else byEv[c.event_id].forEach(function (x) { var w = String(x.account_id); if (w !== owner && to.indexOf(w) < 0) to.push(w); });
+        to.forEach(function (t) {
+          if (a !== my && t !== my) return;
+          out.push({ id: "ec:" + c.id + ":" + t, _ecId: c.id, _ev: ev, author_id: a, to_id: t, audience: "event", body: c.text || "", created_at: c.created_at });
+        });
+      });
+      state.ecMsgs = out;
+      return ensurePeople(out.map(function (m) { return m.author_id; }).concat(out.map(function (m) { return m.to_id; })));
+    }).catch(function () { state.ecMsgs = []; });
+  }
+  /* Antwort im Chat auf einen Event-Kommentar: landet wieder unter dem Event */
+  function postEventComment(eventId, text, replyTo, replyAcc) {
+    var b = { event_id: eventId, account_id: me(), text: String(text || "").slice(0, 500) };
+    if (replyTo) { b.reply_to = replyTo; b.reply_to_account = replyAcc || null; }
+    return rest("event_comments", { method: "POST", prefer: "return=representation", body: b }).then(function (rows) {
+      var saved = Array.isArray(rows) ? rows[0] : rows;
+      if (saved && state.comments[eventId]) {
+        state.comments[eventId].push({ id: saved.id, account_id: me(), text: saved.text, created_at: saved.created_at, reply_to_account: saved.reply_to_account || null });
+        try { paintPostBar(eventId); } catch (e) {}
+      }
+      return true;
+    });
+  }
   function loadKreisMsgs() {
+    loadEventChat();
     if (!me()) { state.kreisMsgs = []; return Promise.resolve(); }
     var cols = "id,author_id,audience,audience_id,body,media_url,media_kind,reply_to,created_at";
     return rest("go_aktuell_posts?select=" + cols + ",to_id&order=created_at.desc&limit=150")
@@ -3186,11 +3242,17 @@
       ? t.toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" })
       : t.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", day: "numeric", month: "numeric" }) + " " +
         t.toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
-    return '<article class="acc-msg' + (mine ? " is-mine" : "") + '" data-msg-id="' + esc(m.id) + '">' +
-      (mine ? '<button type="button" class="acc-msg__more" data-msg-more="' + esc(m.id) + '" aria-label="Optionen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>' : "") +
+    /* Event-Kommentar: Kopf mit Event-Name, beim ersten Kommentar einer Folge auch das Event-Foto; Tipp öffnet das Event */
+    var ev = m._ev;
+    var evHead = ev ? '<button type="button" class="acc-msg__ev" data-msg-ev="' + esc(ev.id) + '">' +
+      (m._evHead && ev.photo_url ? '<img class="acc-msg__media" src="' + esc(ev.photo_url) + '" alt="" loading="lazy" />' : "") +
+      '<span class="acc-msg__evname">' + esc(String(ev.title || "Event").replace(/^[^A-Za-zÄÖÜäöü0-9]+\s*/, "")) + (ev.starts_at ? " · " + esc(new Date(ev.starts_at).toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", day: "numeric", month: "numeric" })) : "") + "</span></button>" : "";
+    return '<article class="acc-msg' + (mine ? " is-mine" : "") + (ev ? " is-ev" : "") + '" data-msg-id="' + esc(m.id) + '">' +
+      (mine && !ev ? '<button type="button" class="acc-msg__more" data-msg-more="' + esc(m.id) + '" aria-label="Optionen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>' : "") +
       '<span class="acc-msg__who"><span>' + esc(mine ? "Du" : String(p.name || "?").split(" ")[0]) + " · " + esc(when) + "</span>" +
       /* @Erwähnung: nur an eine Person (go-aktuell-mention.sql) */
-      (m.to_id ? '<b class="acc-msg__to">' + (String(m.to_id) === me() ? "an Dich" : "an " + esc(String(personOf(String(m.to_id)).name || "?").split(" ")[0])) + "</b>" : "") + "</span>" +
+      (m.to_id ? '<b class="acc-msg__to">' + (ev ? "Kommentar" : String(m.to_id) === me() ? "an Dich" : "an " + esc(String(personOf(String(m.to_id)).name || "?").split(" ")[0])) + "</b>" : "") + "</span>" +
+      evHead +
       bubbleReplyQuote(m) +
       (m.media_url
         ? (m.media_kind === "video"
@@ -5782,6 +5844,19 @@
 
   /* Eieruhr abgebrochen (ausdauer-timer.js) */
   document.addEventListener("go:start-cancel", function (e) { unmarkStarted(e && e.detail && e.detail.id); });
+  /* Chat (go-chat.js hängt an body): Event-Kopf eines Kommentars → Chat zu, Event in Aktuell zeigen */
+  document.addEventListener("click", function (e) {
+    var msgEv = e.target && e.target.closest && e.target.closest("[data-msg-ev]");
+    if (!msgEv) return;
+    var evId = msgEv.getAttribute("data-msg-ev");
+    if (global.GoChat && GoChat.isOpen()) GoChat.close();
+    setTimeout(function () {
+      if (focusEvent(evId)) return;
+      saveFilter("alles");
+      refresh();
+      setTimeout(function () { if (!focusEvent(evId) && host.toast) host.toast("Event ist nicht mehr in Aktuell"); }, 900);
+    }, 60);
+  });
   function isStarted(ev) {
     if (!ev || ev.status === "erledigt" || dayKey(ev.starts_at) !== todayIso()) return false;
     if (String(ev.user_id) === me()) return !!startedMap()[String(ev.id)];
@@ -7618,7 +7693,9 @@
     chatMsgs: function () { return state.kreisMsgs || []; },
     kreisMsgsFor: function (v) { return kreisMsgsFor(v); },
     chatMsgHtml: function (m) { return renderBubbleMsg(m); },
-    reloadChat: function () { return loadKreisMsgs(); },
+    reloadChat: function () { return Promise.all([loadKreisMsgs(), loadEventChat()]); },
+    eventChatMsgs: function () { return state.ecMsgs || []; },
+    postEventComment: postEventComment,
     /* Story kommender Events: geplante Übungen, Zirkel sein Format */
     storyPlanHtml: function (ev) {
       if (!ev || ev.status === "erledigt") return Promise.resolve("");

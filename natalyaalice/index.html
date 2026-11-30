@@ -1533,6 +1533,8 @@
     .acc-msg { max-width: 78%; margin: 0 16px 12px; padding: 10px 14px; border-radius: 18px 18px 18px 6px; background: #fff; color: #2A2118; box-shadow: 0 1px 0 rgba(42,33,24,.06); }
     .acc-msg.is-mine { margin-left: auto; border-radius: 18px 18px 6px 18px; background: #2A2118; color: #F6F1E8; }
     .acc-msg { position: relative; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    .acc-msg__ev { display: block; width: 100%; margin: 4px 0 6px; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+    .acc-msg__evname { display: inline-block; padding: 4px 10px; border-radius: 999px; background: rgba(127,127,127,.18); font-size: 13px; font-weight: 600; }
     .acc-msg__media { display: block; width: 100%; max-height: 60vh; object-fit: contain; border-radius: 12px; margin: 2px 0 6px; background: rgba(0,0,0,.06); }
     .acc-msg__quote { display: block; margin: 0 0 6px; padding: 4px 8px; border-left: 3px solid currentColor; border-radius: 6px; background: rgba(127,127,127,.15); font: 500 13px/1.3 Inter, sans-serif; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .acc-msg.is-mine { padding-right: 38px; }
@@ -9206,12 +9208,12 @@
   <script src="/natalyaalice/friend-browse.js?v=gfb-5"></script>
   <script src="/natalyaalice/go-dialog.js?v=dlg-36"></script>
   <script src="/natalyaalice/go-usage.js?v=gus-5"></script>
-  <script src="/natalyaalice/go-messages.js?v=msg-43"></script>
+  <script src="/natalyaalice/go-messages.js?v=msg-44"></script>
   <script src="/natalyaalice/go-onboarding.js?v=gob-5"></script>
   <script src="/natalyaalice/go-zirkel-setup.js?v=gz-5"></script>
   <script src="/natalyaalice/ausdauer-timer.js?v=gtm-4"></script>
   <script src="/natalyaalice/share-card.js?v=sc-1"></script>
-  <script src="/natalyaalice/heute-v3.js?v=feed-248"></script>
+  <script src="/natalyaalice/heute-v3.js?v=feed-249"></script>
   <script src="/natalyaalice/go-chat.js?v=gch-6"></script>
   <script src="/natalyaalice/place-picker.js?v=pp-4"></script>
   <script src="/natalyaalice/woche-reels.js?v=woche-138"></script>
@@ -18556,6 +18558,13 @@
       /* Chat: Direktnachricht an einen Freund (audience team, nur an ihn) oder an einen Kreis */
       function sendChat(key, text, ex) {
         ex = ex || {};
+        /* Antwort auf einen Event-Kommentar im Chat: wird wieder Kommentar unter dem Event (ohne Foto/Video) */
+        var H = window.HeuteAccountability;
+        if (ex.reply_to && String(ex.reply_to).indexOf("ec:") === 0 && !ex.media_url && H && H.eventChatMsgs && H.postEventComment) {
+          var em = H.eventChatMsgs().filter(function (m) { return m.id === String(ex.reply_to); })[0];
+          if (em && String(text || "").trim()) return H.postEventComment(String(em._ev.id), text, em._ecId, String(em.author_id));
+        }
+        if (ex.reply_to && String(ex.reply_to).indexOf("ec:") === 0) delete ex.reply_to;
         if (String(key).indexOf("dm:") !== 0) return sendKreisPost(key, text, ex);
         var to = String(key).slice(3);
         var body = String(text || "").trim();
@@ -18594,11 +18603,21 @@
         if (String(key).indexOf("dm:") === 0 || key === "mycoach") {
           var o = key === "mycoach" ? coachId : String(key).slice(3);
           if (!o) return [];
-          return H.chatMsgs().filter(function (m) {
+          /* dazu Kommentare unter Events zwischen uns beiden (heute-v3 loadEventChat) */
+          var pool = H.chatMsgs().concat(H.eventChatMsgs ? H.eventChatMsgs() : []);
+          var th = pool.filter(function (m) {
             var a = String(m.author_id), t = String(m.to_id || "");
             if (t && ((a === mine && t === o) || (a === o && t === mine))) return true;
             return o === coachId && a === coachId && !t && m.audience === "coach";
+          }).sort(function (x, y) { return String(x.created_at).localeCompare(String(y.created_at)); });
+          /* Event-Foto nur beim ersten Kommentar einer Folge zum selben Event */
+          var prevEv = "";
+          th.forEach(function (m) {
+            var e = m._ev ? String(m._ev.id) : "";
+            m._evHead = !!e && e !== prevEv;
+            prevEv = e;
           });
+          return th;
         }
         var l = H.kreisMsgsFor ? H.kreisMsgsFor(key) : [];
         /* An alle Coachees: nur Rundnachrichten; Nachrichten einzelner Coachees stehen im Faden mit der Person */
