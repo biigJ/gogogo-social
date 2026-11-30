@@ -27,9 +27,18 @@
   var CSS =
     ".gin-intro{margin:0 0 22px;font:400 16px/1.55 Inter,system-ui,sans-serif}" +
     ".gin-new{display:block;width:100%;min-height:46px;margin:0 0 22px;border:1.6px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:600 15px/1 Inter,system-ui,sans-serif;cursor:pointer}" +
-    ".gin-list{display:flex;flex-direction:column;gap:34px;padding:0 0 30px}" +
-    ".gin-card{display:block;width:100%;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer}" +
-    ".gin-card__img{position:relative;width:100%;aspect-ratio:4/5;overflow:hidden;background:rgba(127,127,127,.15)}" +
+    ".gin-stage{position:relative}" +
+    ".gin-list{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x pan-y;margin:0 -2px;padding:0 0 24px}" +
+    ".gin-list::-webkit-scrollbar{display:none}" +
+    ".gin-card{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;box-sizing:border-box;display:block;width:100%;padding:0 2px;border:0;background:none;color:inherit;text-align:left;cursor:pointer}" +
+    ".gin-list > .gin-empty{flex:1}" +
+    ".gin-hand{position:absolute;z-index:2;left:86.7%;top:0;width:46px;height:46px;margin-left:-23px;padding:0;border:0;background:none;color:#F3EEE4;cursor:pointer;filter:drop-shadow(0 1px 3px rgba(0,0,0,.35));transition:opacity .25s ease}" +
+    ".gin-hand svg{width:100%;height:100%;display:block}" +
+    ".gin-hand.is-gone{opacity:0;pointer-events:none}" +
+    ".gin-hand.is-wave svg{animation:ginwave 1.5s ease-in-out;transform-origin:60% 85%}" +
+    "@keyframes ginwave{0%,100%{transform:rotate(0)}10%,50%,90%{transform:rotate(-14deg)}30%,70%{transform:rotate(14deg)}}" +
+    ".gin-x{width:42px;height:42px;padding:0 !important;display:grid;place-items:center;border-radius:50% !important}" +
+    ".gin-card__img{position:relative;width:100%;aspect-ratio:1/1;overflow:hidden;background:rgba(127,127,127,.15)}" +
     ".gin-card__img img{display:block;width:100%;height:100%;object-fit:cover}" +
     ".gin-card__film{position:absolute;left:14px;bottom:14px;padding:6px 10px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font:600 12px/1 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase}" +
     ".gin-card__draft{position:absolute;right:14px;top:14px;padding:6px 10px;border-radius:999px;background:#FFE680;color:#3B2F00;font:700 12px/1 Inter,system-ui,sans-serif}" +
@@ -112,6 +121,8 @@
     document.head.appendChild(st);
   }
   function isAdmin() { return !!(host && host.isAdmin && host.isAdmin()); }
+  var HAND_SVG =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.4 11.6V5.3a1.35 1.35 0 0 1 2.7 0v5.2h.5V3.6a1.35 1.35 0 0 1 2.7 0v6.9h.5V4.5a1.35 1.35 0 0 1 2.7 0v7.1h.5V7.3a1.35 1.35 0 0 1 2.7 0v7.6c0 4.4-3 7.6-7.2 7.6-2.6 0-4.6-1.2-6-3.3l-3.1-4.7a1.4 1.4 0 0 1 2.2-1.7l1.9 2.2z"/></svg>';
   var STATUS = { entwurf: "Entwurf", eingereicht: "Eingereicht", abgelehnt: "Abgelehnt" };
   function stOf(r) { return r.published ? "veroeffentlicht" : (r.status || "entwurf"); }
   function mine(r) { return !!(r && host.me && String(r.account_id || "") === String(host.me() || "")); }
@@ -128,13 +139,14 @@
   function mount(el) {
     if (!host || !el) return;
     ensureCss();
-    el.innerHTML = '<p class="gin-intro">Menschen aus der Community, erzählt wie in einem Magazin. In rund 30 Sekunden Film: ein kurzes Interview, ein Blick in den Alltag und ein bis drei Szenen aus dem Training. Dazu Fotos und ein Text über Ziel, Trainingskonzept, Lifestyle und Geschichte. So siehst Du, wie andere Sport in ihr Leben bauen.</p>' +
-      '<div data-gin-top></div><div class="gin-list"><p class="gin-empty">Lädt …</p></div>';
+    el.innerHTML = '<div data-gin-top></div><div class="gin-stage"><div class="gin-list"><p class="gin-empty">Lädt …</p></div>' +
+      '<button type="button" class="gin-hand is-gone" data-gin-hand aria-label="Wischen">' + HAND_SVG + "</button></div>";
     var top = el.querySelector("[data-gin-top]");
     var list = el.querySelector(".gin-list");
     el.onclick = function (e) {
-      var t = e.target.closest && e.target.closest("[data-gin-open],[data-gin-new]");
+      var t = e.target.closest && e.target.closest("[data-gin-open],[data-gin-new],[data-gin-hand]");
       if (!t) return;
+      if (t.hasAttribute("data-gin-hand")) { GoDialog.alert("Wischen für weitere Porträts."); return; }
       if (t.hasAttribute("data-gin-new")) {
         var own = (rows || []).filter(function (x) { return mine(x) && !x.published; })[0];
         edit(isAdmin() ? null : own || null, function () { mount(el); });
@@ -164,18 +176,28 @@
           (r.headline ? "<p>" + esc(r.name) + (r.besonderheit ? " · " + esc(r.besonderheit) : "") + "</p>" : (r.besonderheit ? "<p>" + esc(r.besonderheit) + "</p>" : "")) +
           "</button>";
       }).join("");
+      /* Hand wackelt 1,5 s, verschwindet beim Wischen (wie Freunde) */
+      var hand = el.querySelector("[data-gin-hand]");
+      if (hand && list0.length > 1) {
+        hand.style.top = Math.round((list.clientWidth || 340) * 0.09) + "px";
+        hand.classList.remove("is-gone");
+        hand.classList.add("is-wave");
+        setTimeout(function () { hand.classList.remove("is-wave"); }, 1600);
+        list.addEventListener("scroll", function () { if (list.scrollLeft > 8) hand.classList.add("is-gone"); }, { passive: true });
+      }
     }).catch(function (err) {
       list.innerHTML = '<p class="gin-empty">' + (missing(err) ? "Inspiration braucht go-inspiration.sql in Supabase." : "Laden ging gerade nicht.") + "</p>";
     });
   }
 
   /* ---------- Layout: dieselben Blöcke für Ansicht und Editor (Editor = fertiger Beitrag mit Eingabestellen) ---------- */
-  var BLOCKS = ["film", "title", "editorial", "photo1", "facts", "photo2", "photo3"];
+  /* Film steht immer oben und ist nicht verschiebbar; die übrigen Blöcke ordnen Admins */
+  var BLOCKS = ["title", "editorial", "photo1", "facts", "photo2", "photo3"];
   var BLOCK_LABEL = { film: "Film", title: "Überschrift", editorial: "Text", facts: "Steckbrief", photo1: "Foto 1", photo2: "Foto 2", photo3: "Foto 3" };
   function layoutOf(r) {
     var l = (r && Array.isArray(r.layout) ? r.layout : []).filter(function (k) { return BLOCKS.indexOf(k) >= 0; });
     BLOCKS.forEach(function (k) { if (l.indexOf(k) < 0) l.push(k); });
-    return l;
+    return ["film"].concat(l);
   }
   /* Eingabestelle: sieht aus wie der fertige Text, leer blinken drei Punkte, daneben leise der Hinweis */
   function ce(key, cls, hint, val, tag) {
@@ -227,7 +249,7 @@
     var page = document.createElement("div");
     page.className = "gin-page";
     var canEdit = isAdmin() || (mine(r) && !r.published);
-    page.innerHTML = '<div class="gin-page__bar"><button type="button" data-gin-close>Schließen</button>' +
+    page.innerHTML = '<div class="gin-page__bar"><button type="button" class="gin-x" data-gin-close aria-label="Schließen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>' +
       (canEdit ? '<button type="button" data-gin-edit>' + (isAdmin() && stOf(r) === "eingereicht" ? "Prüfen" : "Bearbeiten") + "</button>" : "") + "</div>" +
       '<article class="gin-art">' + layoutOf(r).map(function (k) { return blockHtml(k, r, false); }).join("") +
       (r.account_id && host.openProfile ? '<div class="gin-body"><button type="button" class="gin-profile gin-cta" data-gin-profile>Profil von ' + esc(String(r.name || "").split(" ")[0]) + " ansehen</button></div>" : "") +
@@ -309,17 +331,12 @@
       var stNow = stOf(d);
       var blocks = d.layout.map(function (k, i) {
         return '<section class="gin-blk" data-blk="' + k + '">' +
-          (admin ? '<div class="gin-move"><span>' + BLOCK_LABEL[k] + '</span><button type="button" data-ge="up" data-k="' + k + '"' + (i ? "" : " disabled") + ' aria-label="Nach oben">↑</button><button type="button" data-ge="down" data-k="' + k + '"' + (i < d.layout.length - 1 ? "" : " disabled") + ' aria-label="Nach unten">↓</button></div>' : "") +
+          (admin && k !== "film" ? '<div class="gin-move"><span>' + BLOCK_LABEL[k] + '</span><button type="button" data-ge="up" data-k="' + k + '"' + (i > 1 ? "" : " disabled") + ' aria-label="Nach oben">↑</button><button type="button" data-ge="down" data-k="' + k + '"' + (i < d.layout.length - 1 ? "" : " disabled") + ' aria-label="Nach unten">↓</button></div>' : "") +
           blockHtml(k, d, true) + "</section>";
       }).join("");
       page.innerHTML = '<div class="gin-page__bar"><button type="button" data-ge="cancel">Abbrechen</button>' +
-        (speech ? '<button type="button" data-ge="mic" class="gin-mic" aria-label="Diktieren">Diktieren</button>' : "") +
         '<button type="button" class="gin-cta" data-ge="save">Speichern</button></div>' +
-        (admin && !r ? '<p class="gin-note"><b>Externer Beitrag:</b> ohne Konto, für Menschen außerhalb der Community. Mit einem Konto verknüpfen kannst Du später unter Admin → Inspiration.</p>' : "") +
-        (!admin ? '<p class="gin-note"><b>Verknüpft mit Deinem Profil' + (host.myNick && host.myNick() ? " @" + esc(host.myNick()) : "") + ".</b> Wer Deinen Beitrag liest, kommt so zu Dir.</p>" : "") +
-        (!admin ? '<p class="gin-note">So sieht Dein Beitrag aus. Tipp auf die Punkte und schreib, füg Text ein oder diktier ihn. Wir lesen jede Einreichung, bearbeiten sie bei Bedarf und geben sie frei.</p>' : "") +
         (d.review_note && stNow === "abgelehnt" ? '<p class="gin-note"><b>Rückmeldung:</b> ' + esc(d.review_note) + "</p>" : "") +
-        (admin && r ? '<p class="gin-note">Status: ' + esc(STATUS[stNow] || "Veröffentlicht") + "</p>" : "") +
         '<article class="gin-art">' + blocks + "</article>" +
         '<div class="gin-body gin-panel">' +
         '<details><summary>Notizen zum Film</summary><p class="gin-hint">Für die Planung, erscheinen nicht im Beitrag.</p>' +
@@ -328,7 +345,7 @@
         parts.training.slice(0, 3).map(function (t, i) { return "<label>Trainingsszene " + (i + 1) + '<textarea data-pt="' + i + '">' + esc(t) + "</textarea></label>"; }).join("") +
         "</details>" +
         (admin
-          ? '<p class="gin-hint">Freigeben, Ablehnen, Profil verknüpfen und Reihenfolge: Profil → Admin → Inspiration.</p>'
+          ? ""
           : '<div class="gin-row"><button type="button" class="gin-btn is-dark gin-wide gin-cta" data-ge="submit">' + (stNow === "eingereicht" ? "Erneut einreichen" : "Zur Prüfung einreichen") + "</button></div>") +
         (r ? '<div class="gin-row"><button type="button" class="gin-btn" data-ge="delete">Beitrag löschen</button></div>' : "") +
         "</div>";
@@ -384,7 +401,7 @@
       collect();
       if (a === "up" || a === "down") {
         var k = t.getAttribute("data-k"), i = d.layout.indexOf(k), j = a === "up" ? i - 1 : i + 1;
-        if (i < 0 || j < 0 || j >= d.layout.length) return;
+        if (i < 1 || j < 1 || j >= d.layout.length) return;
         var l = d.layout.slice(); l[i] = l[j]; l[j] = k; d.layout = l;
         paint();
         var moved = page.querySelector('[data-blk="' + k + '"]');
@@ -423,7 +440,7 @@
         account_id: d.account_id || null, name: String(d.name).trim(), headline: d.headline || null,
         ziel: d.ziel || null, besonderheit: d.besonderheit || null, voraussetzungen: d.voraussetzungen || null,
         trainingskonzept: d.trainingskonzept || null, lifestyle: d.lifestyle || null, geschichte: d.geschichte || null,
-        editorial: d.editorial || null, photos: photosClean, film_url: d.film_url || null, layout: d.layout,
+        editorial: d.editorial || null, photos: photosClean, film_url: d.film_url || null, layout: d.layout.filter(function (k) { return k !== "film"; }),
         film_parts: { interview: parts.interview || "", alltag: parts.alltag || "", training: parts.training.filter(function (x) { return String(x || "").trim(); }) },
         published: admin ? !!d.published : false, sort: parseInt(d.sort, 10) || 0, updated_at: new Date().toISOString()
       };
