@@ -32,27 +32,23 @@
     ".gin-list::-webkit-scrollbar{display:none}" +
     ".gin-card{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;box-sizing:border-box;display:block;width:100%;padding:0 2px;border:0;background:none;color:inherit;text-align:left;cursor:pointer}" +
     ".gin-list > .gin-empty{flex:1}" +
-    ".gin-hand{position:absolute;z-index:2;left:86.7%;top:0;width:46px;height:46px;margin-left:-23px;padding:0;border:0;background:none;color:#F3EEE4;cursor:pointer;filter:drop-shadow(0 1px 3px rgba(0,0,0,.35));transition:opacity .25s ease}" +
+    ".gin-hand{position:absolute;z-index:2;left:86.7%;top:0;width:46px;height:46px;margin-left:-23px;padding:0;border:0;background:none;color:#F3EEE4;cursor:pointer;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6)) drop-shadow(0 0 8px rgba(0,0,0,.35));transition:opacity .25s ease}" +
     ".gin-hand svg{width:100%;height:100%;display:block}" +
     ".gin-hand.is-gone{opacity:0;pointer-events:none}" +
     /* Hand wischt 1,5 s nach links und rechts, sobald die Liste sichtbar ist */
     ".gin-hand.is-wave svg{animation:ginwave 1.5s ease-in-out}" +
     "@keyframes ginwave{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-14px)}40%,80%{transform:translateX(10px)}}" +
     ".gin-x{width:42px;height:42px;padding:0 !important;display:grid;place-items:center;border-radius:50% !important}" +
-    ".gin-card__img{position:relative;width:100%;aspect-ratio:1/1;overflow:hidden;background:rgba(127,127,127,.15)}" +
+    /* Vorschau: ein Bild, darauf Name und ein, zwei Details; Tipp öffnet das Porträt */
+    ".gin-card__img{position:relative;width:100%;aspect-ratio:4/5;overflow:hidden;background:rgba(127,127,127,.15)}" +
     ".gin-card__img img{display:block;width:100%;height:100%;object-fit:cover}" +
-    ".gin-card__film{position:absolute;left:14px;bottom:14px;padding:6px 10px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font:600 12px/1 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase}" +
+    ".gin-card__over{position:absolute;left:0;right:0;bottom:0;padding:70px 18px 18px;background:linear-gradient(transparent,rgba(0,0,0,.62));color:#fff}" +
+    ".gin-card__over .gin-kicker{margin:0 0 6px;color:rgba(255,255,255,.88)}" +
+    ".gin-card__over h3{margin:0;font:600 30px/1.1 'Playfair Display',Georgia,serif;color:#fff}" +
+    ".gin-card__over p{margin:6px 0 0;font:400 16px/1.4 'Playfair Display',Georgia,serif;font-style:italic;color:rgba(255,255,255,.92)}" +
+    ".gin-card__film{position:absolute;left:14px;top:14px;padding:6px 10px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font:600 12px/1 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase}" +
     ".gin-card__draft{position:absolute;right:14px;top:14px;padding:6px 10px;border-radius:999px;background:#FFE680;color:#3B2F00;font:700 12px/1 Inter,system-ui,sans-serif}" +
     ".gin-kicker{display:block;margin:14px 0 4px;font:600 12px/1.3 Inter,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase}" +
-    ".gin-card h3{margin:0;font:600 28px/1.15 'Playfair Display',Georgia,serif}" +
-    ".gin-card p{margin:8px 0 0;font:400 15px/1.5 Inter,system-ui,sans-serif}" +
-    ".gin-card .gin-card__who{margin:6px 0 0;opacity:.75}" +
-    ".gin-card .gin-card__lede{margin:14px 0 0;font:400 16px/1.6 Inter,system-ui,sans-serif}" +
-    ".gin-card__img2{width:100%;aspect-ratio:4/5;margin:18px 0 0;overflow:hidden;background:rgba(127,127,127,.15)}" +
-    ".gin-card__img2 img,.gin-card__img2 video{display:block;width:100%;height:100%;object-fit:cover}" +
-    ".gin-card .gin-card__ziel{margin:16px 0 0;font:400 15px/1.5 Inter,system-ui,sans-serif}" +
-    ".gin-card .gin-card__ziel b{display:block;margin:0 0 2px;font:600 12px/1.3 Inter,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase}" +
-    ".gin-card__more{display:inline-block;margin:14px 0 0;font:600 15px/1 Inter,system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px}" +
     ".gin-empty{margin:10px 0 30px;font:400 15px/1.5 Inter,system-ui,sans-serif}" +
     /* Beitrag: Vollbild */
     ".gin-page{position:fixed;inset:0;z-index:10040;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#F3EEE4;color:#2A2118}" +
@@ -145,11 +141,6 @@
   }
   function mine(r) { return !!(r && host.me && String(r.account_id || "") === String(host.me() || "")); }
   function cover(r) { return (r.photos && r.photos[0]) || r.film_poster || ""; }
-  /* Porträt-Text für die Karte: die ersten zwei Absätze des Textes (Beschreibung der Person), sonst Geschichte */
-  function lede(r) {
-    var parts = String(r.editorial || "").split(/\n\s*\n/).map(function (x) { return x.trim(); }).filter(Boolean);
-    return parts.length ? parts.slice(0, 2) : (r.geschichte ? [r.geschichte] : []);
-  }
   function missing(err) { return /go_inspiration|relation|schema cache|PGRST20/i.test(String((err && err.message) || "")); }
 
   function load() {
@@ -194,17 +185,9 @@
         return '<button type="button" class="gin-card" data-gin-open="' + esc(r.id) + '">' +
           '<div class="gin-card__img">' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy" />' : "") +
           (r.film_url ? '<span class="gin-card__film">Film · ' + esc(r.film_sec || 30) + " s</span>" : "") +
-          (r.published ? "" : '<span class="gin-card__draft">' + esc(STATUS[stOf(r)] || "Entwurf") + "</span>") + "</div>" +
-          '<span class="gin-kicker">' + esc(r.besonderheit || "Inspiration") + "</span>" +
-          "<h3>" + esc(r.headline || r.name) + "</h3>" +
-          (r.headline ? '<p class="gin-card__who">' + esc(r.name) + "</p>" : "") +
-          lede(r).map(function (t) { return '<p class="gin-card__lede">' + esc(t) + "</p>"; }).join("") +
-          (r.photos && r.photos[1] ? '<div class="gin-card__img2"><img src="' + esc(r.photos[1]) + '" alt="" loading="lazy" /></div>' : "") +
-          (r.ziel ? '<p class="gin-card__ziel"><b>Ziel</b>' + esc(r.ziel) + "</p>" : "") +
-          /* Film stumm in Schleife; mit Ton und Steuerung im geöffneten Beitrag */
-          (r.film_url ? '<div class="gin-card__img2"><video src="' + esc(r.film_url) + '"' + (r.film_poster ? ' poster="' + esc(r.film_poster) + '"' : "") +
-            ' muted loop playsinline autoplay preload="metadata"></video></div>' : "") +
-          '<span class="gin-card__more">Ganzes Porträt lesen</span>' +
+          (r.published ? "" : '<span class="gin-card__draft">' + esc(STATUS[stOf(r)] || "Entwurf") + "</span>") +
+          '<div class="gin-card__over">' + (r.besonderheit ? '<span class="gin-kicker">' + esc(r.besonderheit) + "</span>" : "") +
+          "<h3>" + esc(r.name) + "</h3>" + (r.headline ? "<p>" + esc(r.headline) + "</p>" : "") + "</div></div>" +
           "</button>";
       }).join("");
       /* Hand wischt 1,5 s links/rechts, sobald die Liste wirklich zu sehen ist (Plus baut die Seite vorher unsichtbar auf),
