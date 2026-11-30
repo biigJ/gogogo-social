@@ -35,8 +35,9 @@
     ".gin-hand{position:absolute;z-index:2;left:86.7%;top:0;width:46px;height:46px;margin-left:-23px;padding:0;border:0;background:none;color:#F3EEE4;cursor:pointer;filter:drop-shadow(0 1px 3px rgba(0,0,0,.35));transition:opacity .25s ease}" +
     ".gin-hand svg{width:100%;height:100%;display:block}" +
     ".gin-hand.is-gone{opacity:0;pointer-events:none}" +
-    ".gin-hand.is-wave svg{animation:ginwave 1.5s ease-in-out;transform-origin:60% 85%}" +
-    "@keyframes ginwave{0%,100%{transform:rotate(0)}10%,50%,90%{transform:rotate(-14deg)}30%,70%{transform:rotate(14deg)}}" +
+    /* Hand wischt 1,5 s nach links und rechts, sobald die Liste sichtbar ist */
+    ".gin-hand.is-wave svg{animation:ginwave 1.5s ease-in-out}" +
+    "@keyframes ginwave{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-14px)}40%,80%{transform:translateX(10px)}}" +
     ".gin-x{width:42px;height:42px;padding:0 !important;display:grid;place-items:center;border-radius:50% !important}" +
     ".gin-card__img{position:relative;width:100%;aspect-ratio:1/1;overflow:hidden;background:rgba(127,127,127,.15)}" +
     ".gin-card__img img{display:block;width:100%;height:100%;object-fit:cover}" +
@@ -45,6 +46,13 @@
     ".gin-kicker{display:block;margin:14px 0 4px;font:600 12px/1.3 Inter,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase}" +
     ".gin-card h3{margin:0;font:600 28px/1.15 'Playfair Display',Georgia,serif}" +
     ".gin-card p{margin:8px 0 0;font:400 15px/1.5 Inter,system-ui,sans-serif}" +
+    ".gin-card .gin-card__who{margin:6px 0 0;opacity:.75}" +
+    ".gin-card .gin-card__lede{margin:14px 0 0;font:400 16px/1.6 Inter,system-ui,sans-serif}" +
+    ".gin-card__img2{width:100%;aspect-ratio:4/5;margin:18px 0 0;overflow:hidden;background:rgba(127,127,127,.15)}" +
+    ".gin-card__img2 img,.gin-card__img2 video{display:block;width:100%;height:100%;object-fit:cover}" +
+    ".gin-card .gin-card__ziel{margin:16px 0 0;font:400 15px/1.5 Inter,system-ui,sans-serif}" +
+    ".gin-card .gin-card__ziel b{display:block;margin:0 0 2px;font:600 12px/1.3 Inter,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase}" +
+    ".gin-card__more{display:inline-block;margin:14px 0 0;font:600 15px/1 Inter,system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px}" +
     ".gin-empty{margin:10px 0 30px;font:400 15px/1.5 Inter,system-ui,sans-serif}" +
     /* Beitrag: Vollbild */
     ".gin-page{position:fixed;inset:0;z-index:10040;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#F3EEE4;color:#2A2118}" +
@@ -137,6 +145,11 @@
   }
   function mine(r) { return !!(r && host.me && String(r.account_id || "") === String(host.me() || "")); }
   function cover(r) { return (r.photos && r.photos[0]) || r.film_poster || ""; }
+  /* Porträt-Text für die Karte: die ersten zwei Absätze des Textes (Beschreibung der Person), sonst Geschichte */
+  function lede(r) {
+    var parts = String(r.editorial || "").split(/\n\s*\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+    return parts.length ? parts.slice(0, 2) : (r.geschichte ? [r.geschichte] : []);
+  }
   function missing(err) { return /go_inspiration|relation|schema cache|PGRST20/i.test(String((err && err.message) || "")); }
 
   function load() {
@@ -182,19 +195,35 @@
           '<div class="gin-card__img">' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy" />' : "") +
           (r.film_url ? '<span class="gin-card__film">Film · ' + esc(r.film_sec || 30) + " s</span>" : "") +
           (r.published ? "" : '<span class="gin-card__draft">' + esc(STATUS[stOf(r)] || "Entwurf") + "</span>") + "</div>" +
-          '<span class="gin-kicker">' + esc(r.ziel || "Inspiration") + "</span>" +
+          '<span class="gin-kicker">' + esc(r.besonderheit || "Inspiration") + "</span>" +
           "<h3>" + esc(r.headline || r.name) + "</h3>" +
-          (r.headline ? "<p>" + esc(r.name) + (r.besonderheit ? " · " + esc(r.besonderheit) : "") + "</p>" : (r.besonderheit ? "<p>" + esc(r.besonderheit) + "</p>" : "")) +
+          (r.headline ? '<p class="gin-card__who">' + esc(r.name) + "</p>" : "") +
+          lede(r).map(function (t) { return '<p class="gin-card__lede">' + esc(t) + "</p>"; }).join("") +
+          (r.photos && r.photos[1] ? '<div class="gin-card__img2"><img src="' + esc(r.photos[1]) + '" alt="" loading="lazy" /></div>' : "") +
+          (r.ziel ? '<p class="gin-card__ziel"><b>Ziel</b>' + esc(r.ziel) + "</p>" : "") +
+          /* Film stumm in Schleife; mit Ton und Steuerung im geöffneten Beitrag */
+          (r.film_url ? '<div class="gin-card__img2"><video src="' + esc(r.film_url) + '"' + (r.film_poster ? ' poster="' + esc(r.film_poster) + '"' : "") +
+            ' muted loop playsinline autoplay preload="metadata"></video></div>' : "") +
+          '<span class="gin-card__more">Ganzes Porträt lesen</span>' +
           "</button>";
       }).join("");
-      /* Hand wackelt 1,5 s, verschwindet beim Wischen (wie Freunde) */
+      /* Hand wischt 1,5 s links/rechts, sobald die Liste wirklich zu sehen ist (Plus baut die Seite vorher unsichtbar auf),
+         jedes Mal beim Öffnen; verschwindet nach dem ersten Wischen. Nur bei mehr als einem Porträt. */
       var hand = el.querySelector("[data-gin-hand]");
       if (hand && list0.length > 1) {
-        hand.style.top = Math.round((list.clientWidth || 340) * 0.09) + "px";
-        hand.classList.remove("is-gone");
-        hand.classList.add("is-wave");
-        setTimeout(function () { hand.classList.remove("is-wave"); }, 1600);
-        list.addEventListener("scroll", function () { if (list.scrollLeft > 8) hand.classList.add("is-gone"); }, { passive: true });
+        var swiped = false;
+        var wave = function () {
+          if (swiped) return;
+          hand.style.top = Math.round((list.clientWidth || 340) * 0.09) + "px";
+          hand.classList.remove("is-gone", "is-wave");
+          void hand.offsetWidth;
+          hand.classList.add("is-wave");
+          setTimeout(function () { hand.classList.remove("is-wave"); }, 1600);
+        };
+        if ("IntersectionObserver" in global) {
+          new IntersectionObserver(function (en) { if (en[0] && en[0].isIntersecting) wave(); }, { threshold: 0.6 }).observe(list);
+        } else wave();
+        list.addEventListener("scroll", function () { if (list.scrollLeft > 8) { swiped = true; hand.classList.add("is-gone"); } }, { passive: true });
       }
     }).catch(function (err) {
       list.innerHTML = '<p class="gin-empty">' + (missing(err) ? "Inspiration braucht go-inspiration.sql in Supabase." : "Laden ging gerade nicht.") + "</p>";
