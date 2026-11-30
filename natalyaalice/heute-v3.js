@@ -3764,6 +3764,8 @@
 
   function renderNutritionCard(item) {
     var day = dayKey(item.starts_at);
+    /* 4 Wochen Ernährung (food-challenge.js): Stand des Tages, ab 30 Min vor Bettgehzeit „Abend-Check“ */
+    var fi = global.__goInitFood && global.__goInitFood() && global.GoFood ? GoFood.cardInfo(day) : null;
     return renderCardShell({
       extraClass: "acc-card--nutrition",
       attrs:
@@ -3776,9 +3778,11 @@
       emoji: "🥗",
       when: whenLine(item.starts_at) + " · privat",
       whenTs: item.starts_at,
-      title: "Ernährung",
-      place: "Coach-Plan",
-      desc: item.note
+      title: fi ? fi.title : "Ernährung",
+      place: "",
+      desc: fi
+        ? '<p class="acc-card__desc">' + esc(fi.text) + "</p>"
+        : item.note
         ? '<p class="acc-card__desc">' + esc(item.note) + "</p>"
         : '<p class="acc-card__desc">Tippe zum Protokollieren.</p>',
       postId: String(item.id),
@@ -6608,6 +6612,8 @@
       !t.closest("[data-shell-plus]")
     ) {
       var nday = nutritionCard.getAttribute("data-nutrition-day") || todayIso();
+      /* Tagesprotokoll der 4 Wochen (food-challenge.js) statt des alten Dialogs */
+      if (global.__goInitFood && global.__goInitFood() && global.GoFood) { GoFood.openDay(nday); return; }
       if (host.openNutritionLogModal) host.openNutritionLogModal({ day: nday });
       else if (typeof global.openNutritionLogModal === "function") {
         global.openNutritionLogModal({ day: nday });
