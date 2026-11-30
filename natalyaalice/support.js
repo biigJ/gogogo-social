@@ -425,7 +425,7 @@
     {
       key: "inspiration",
       type: "inspiration",
-      title: "Inspiration",
+      title: "Freunde von Freunden",
       price: "gratis",
       description:
         "Menschen aus der Community, erzählt wie in einem Magazin. In rund 30 Sekunden Film: ein kurzes Interview, ein Blick in den Alltag und ein bis drei Szenen aus dem Training. Dazu Fotos und ein Text über Ziel, Trainingskonzept, Lifestyle und Geschichte."
