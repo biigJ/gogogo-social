@@ -9202,7 +9202,7 @@
   <script src="/natalyaalice/admin-inbox.js?v=ga-61-kpi"></script>
   <script src="/natalyaalice/coach-reviews.js?v=gcr-7"></script>
   <script src="/natalyaalice/coach-browse.js?v=gcb-4"></script>
-  <script src="/natalyaalice/inspiration.js?v=gin-1"></script>
+  <script src="/natalyaalice/inspiration.js?v=gin-2"></script>
   <script src="/natalyaalice/friend-browse.js?v=gfb-5"></script>
   <script src="/natalyaalice/go-dialog.js?v=dlg-36"></script>
   <script src="/natalyaalice/go-usage.js?v=gus-5"></script>
@@ -20965,7 +20965,9 @@
         GoInspiration.init({
           rest: rest,
           me: function () { return sessionAccount ? sessionAccount.id : ""; },
-          isAdmin: function () { return !!(sessionAccount && (sessionAccount.is_admin || ["5f86ab1e-2043-4944-8196-1bec0c6b0130", "2d3ab029-0a5f-4388-8da7-52501a87dc8c"].indexOf(String(sessionAccount.id)) !== -1)); },
+          /* nur echtes Admin-Konto (go_accounts.is_admin); die Datenbank prüft das zusätzlich */
+          isAdmin: function () { return !!(sessionAccount && sessionAccount.is_admin); },
+          myName: function () { return personName(); },
           storage: { url: SUPABASE_URL, key: SUPABASE_KEY },
           openProfile: function (p) { openProfile(p); },
           toast: function (m) { gogogoToast(m); }
@@ -28313,6 +28315,16 @@
             /* weitere Meldungen fürs Herz: Gruppenanfragen */
             report: function (o) { return openReport(o); },
             heartNotices: function () {
+              /* Admin: neue Einreichungen unter Plus → Inspiration (go-inspiration-submit.sql) */
+              function loadInspirationSubmissions() {
+                if (!sessionAccount || !sessionAccount.is_admin) return Promise.resolve([]);
+                return rest("go_inspiration?status=eq.eingereicht&select=id,name,updated_at&order=updated_at.desc&limit=20").then(function (rows) {
+                  return (rows || []).map(function (x) {
+                    return { kind: "inspiration", created_at: x.updated_at, label: "Inspiration: " + String(x.name || "Jemand").split(" ")[0] + " hat eine Geschichte eingereicht",
+                      open: function () { if (window.GoInspiration) { mountInspiration(document.createElement("div")); GoInspiration.open(x.id); } } };
+                  });
+                }).catch(function () { return []; });
+              }
               /* Coach: offene PT-Buchungen (go-pt-kalender.sql) */
               function loadPtRequests() {
                 if (!sessionAccount || !sessionAccount.id) return Promise.resolve([]);
@@ -28339,7 +28351,7 @@
               return Promise.all([loadGroupInvites(), loadGroupJoinRequests(), loadStampLinkRequests(), loadGroupNews(), loadCircleNews().catch(function () { return []; }),
                 loadFriendRequests().then(function () { return friendReqs.incoming || []; }).catch(function () { return []; }),
                 loadCoachRequests().then(function () { return coachReqs.incoming || []; }).catch(function () { return []; }),
-                loadPtRequests()]).then(function (r) {
+                loadPtRequests(), loadInspirationSubmissions()]).then(function (r) {
                 return (r[0] || []).map(function (gi) {
                   return { kind: "group", created_at: gi.created_at, label: String(gi.owner_name || "Jemand").split(" ")[0] + " lädt Dich in die Gruppe " + (gi.name || "") + " ein", open: function () { openGroupInvite(gi); } };
                 }).concat((r[1] || []).map(function (gr) {
@@ -28356,7 +28368,7 @@
                   return { kind: "coachee", created_at: cr.created_at, label: String(((cr.person || {}).name) || "Jemand").split(" ")[0] + " möchte Dich als Coach", photo: (cr.person || {}).photo_url || "", open: function () { askCoachRequest(cr); } };
                 })).concat((r[7] || []).map(function (pt) {
                   return { kind: "pt", created_at: pt.created_at, label: pt.label, photo: pt.photo || "", open: function () { openPtCal({ mode: "coach", coachId: sessionAccount.id, day: pt.day }); } };
-                }));
+                })).concat(r[8] || []);
               });
             },
             clearInvitesForDay: clearInvitesForDay,

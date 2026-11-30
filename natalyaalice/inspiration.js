@@ -1,6 +1,9 @@
 /* inspiration.js — Plus → Inspiration: Porträts von Menschen aus der Community, im Ton eines Design- und Lifestyle-Magazins
  *
- *   GoInspiration.init({ rest, me, isAdmin, storage: { url, key }, openProfile, toast })
+ *   GoInspiration.init({ rest, me, myName, isAdmin, storage: { url, key }, openProfile, toast })
+ *
+ * Qualität: Nutzer reichen nur ihr eigenes Porträt ein (Entwurf → eingereicht). Admins prüfen, bearbeiten Text, Fotos und Film
+ * und geben frei oder lehnen mit Begründung ab (go-inspiration-submit.sql, RLS sichert das auch serverseitig).
  *   GoInspiration.mount(el)          Liste der Beiträge (Admins: auch Entwürfe, „Neuer Beitrag“)
  *   GoInspiration.open(id)           einen Beitrag öffnen
  *   GoInspiration.forAccount(id)     Promise<Beitrag|null> zu einem Profil (für später: Film in der Freundessuche)
@@ -79,6 +82,9 @@
     document.head.appendChild(st);
   }
   function isAdmin() { return !!(host && host.isAdmin && host.isAdmin()); }
+  var STATUS = { entwurf: "Entwurf", eingereicht: "Eingereicht", abgelehnt: "Abgelehnt" };
+  function stOf(r) { return r.published ? "veroeffentlicht" : (r.status || "entwurf"); }
+  function mine(r) { return !!(r && host.me && String(r.account_id || "") === String(host.me() || "")); }
   function cover(r) { return (r.photos && r.photos[0]) || r.film_poster || ""; }
   function missing(err) { return /go_inspiration|relation|schema cache|PGRST20/i.test(String((err && err.message) || "")); }
 
@@ -93,17 +99,26 @@
     if (!host || !el) return;
     ensureCss();
     el.innerHTML = '<p class="gin-intro">Menschen aus der Community, erzählt wie in einem Magazin. In rund 30 Sekunden Film: ein kurzes Interview, ein Blick in den Alltag und ein bis drei Szenen aus dem Training. Dazu Fotos und ein Text über Ziel, Trainingskonzept, Lifestyle und Geschichte. So siehst Du, wie andere Sport in ihr Leben bauen.</p>' +
-      (isAdmin() ? '<button type="button" class="gin-new" data-gin-new>Neuer Beitrag</button>' : "") +
-      '<div class="gin-list"><p class="gin-empty">Lädt …</p></div>';
+      '<div data-gin-top></div><div class="gin-list"><p class="gin-empty">Lädt …</p></div>';
+    var top = el.querySelector("[data-gin-top]");
     var list = el.querySelector(".gin-list");
     el.onclick = function (e) {
       var t = e.target.closest && e.target.closest("[data-gin-open],[data-gin-new]");
       if (!t) return;
-      if (t.hasAttribute("data-gin-new")) { edit(null, function () { mount(el); }); return; }
+      if (t.hasAttribute("data-gin-new")) {
+        var own = (rows || []).filter(function (x) { return mine(x) && !x.published; })[0];
+        edit(isAdmin() ? null : own || null, function () { mount(el); });
+        return;
+      }
       var r = (rows || []).filter(function (x) { return String(x.id) === t.getAttribute("data-gin-open"); })[0];
       if (r) openPage(r, function () { mount(el); });
     };
     load().then(function (list0) {
+      /* Admins: neuer Beitrag. Nutzer: eigenes Porträt einreichen (eins je Person, bis zur Freigabe änderbar) */
+      var ownAny = list0.filter(mine)[0];
+      if (isAdmin()) top.innerHTML = '<button type="button" class="gin-new" data-gin-new>Neuer Beitrag</button>';
+      else if (!ownAny) top.innerHTML = '<button type="button" class="gin-new" data-gin-new>Deine Geschichte einreichen</button>';
+      else if (!ownAny.published) top.innerHTML = '<button type="button" class="gin-new" data-gin-new>Dein Beitrag: ' + esc(STATUS[stOf(ownAny)] || "") + " · bearbeiten</button>";
       if (!list0.length) {
         list.innerHTML = '<p class="gin-empty">' + (isAdmin() ? "Noch keine Beiträge. Leg den ersten über „Neuer Beitrag“ an." : "Die ersten Porträts kommen bald.") + "</p>";
         return;
@@ -113,7 +128,7 @@
         return '<button type="button" class="gin-card" data-gin-open="' + esc(r.id) + '">' +
           '<div class="gin-card__img">' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy" />' : "") +
           (r.film_url ? '<span class="gin-card__film">Film · ' + esc(r.film_sec || 30) + " s</span>" : "") +
-          (r.published ? "" : '<span class="gin-card__draft">Entwurf</span>') + "</div>" +
+          (r.published ? "" : '<span class="gin-card__draft">' + esc(STATUS[stOf(r)] || "Entwurf") + "</span>") + "</div>" +
           '<span class="gin-kicker">' + esc(r.ziel || "Inspiration") + "</span>" +
           "<h3>" + esc(r.headline || r.name) + "</h3>" +
           (r.headline ? "<p>" + esc(r.name) + (r.besonderheit ? " · " + esc(r.besonderheit) : "") + "</p>" : (r.besonderheit ? "<p>" + esc(r.besonderheit) + "</p>" : "")) +
@@ -136,7 +151,7 @@
       return '<div class="gin-fact"><dt>' + f[1] + "</dt><dd>" + esc(r[f[0]]) + "</dd></div>";
     }).join("");
     page.innerHTML = '<div class="gin-page__bar"><button type="button" data-gin-close>Schließen</button>' +
-      (isAdmin() ? '<button type="button" data-gin-edit>Bearbeiten</button>' : "") + "</div>" + hero +
+      (isAdmin() || (mine(r) && !r.published) ? '<button type="button" data-gin-edit>' + (isAdmin() && stOf(r) === "eingereicht" ? "Prüfen" : "Bearbeiten") + "</button>" : "") + "</div>" + hero +
       '<article class="gin-body"><span class="gin-kicker">' + esc(r.ziel || "Inspiration") + "</span>" +
       "<h1>" + esc(r.headline || r.name) + "</h1>" +
       (r.headline ? '<p class="gin-lead">' + esc(r.name) + "</p>" : "") +
@@ -193,9 +208,12 @@
   }
 
   function edit(r, onChange) {
-    if (!isAdmin()) return;
+    var admin = isAdmin();
+    /* Nutzer: nur das eigene, noch nicht freigegebene Porträt */
+    if (!admin && r && (!mine(r) || r.published)) return;
     ensureCss();
-    var d = Object.assign({ name: "", headline: "", photos: [], film_parts: {}, published: false, film_sec: 30, sort: 0 }, r || {});
+    var d = Object.assign({ name: admin ? "" : (host.myName ? host.myName() : ""), headline: "", photos: [], film_parts: {}, published: false, film_sec: 30, sort: 0, status: "entwurf" }, r || {});
+    if (!admin) d.account_id = host.me();
     var parts = Object.assign({ interview: "", alltag: "", training: ["", "", ""] }, d.film_parts || {});
     while ((parts.training || []).length < 3) parts.training.push("");
     var page = document.createElement("div");
@@ -205,13 +223,17 @@
         (hint ? '<p class="gin-hint">' + hint + "</p>" : "");
     }
     function paint() {
-      page.innerHTML = '<div class="gin-page__bar"><button type="button" data-ge="cancel">Abbrechen</button><button type="button" data-ge="save">Speichern</button></div>' +
-        '<div class="gin-body gin-ed"><h1>' + (r ? "Beitrag bearbeiten" : "Neuer Beitrag") + "</h1>" +
+      var stNow = stOf(d);
+      page.innerHTML = '<div class="gin-page__bar"><button type="button" data-ge="cancel">Abbrechen</button><button type="button" data-ge="save">' + (admin ? "Speichern" : "Entwurf speichern") + "</button></div>" +
+        '<div class="gin-body gin-ed"><h1>' + (admin ? (r ? (stNow === "eingereicht" ? "Einreichung prüfen" : "Beitrag bearbeiten") : "Neuer Beitrag") : "Deine Geschichte") + "</h1>" +
+        (admin ? "" : '<p class="gin-hint">Erzähl, wer Du bist und wie Training in Dein Leben passt. Wir lesen jede Einreichung, bearbeiten Text, Fotos und Film bei Bedarf und geben sie dann frei. Erst danach sehen andere Deinen Beitrag.</p>') +
+        (d.review_note && stNow === "abgelehnt" ? '<p class="gin-hint"><b>Rückmeldung:</b> ' + esc(d.review_note) + "</p>" : "") +
+        (r && admin ? '<p class="gin-hint">Status: ' + esc(STATUS[stNow] || "Veröffentlicht") + "</p>" : "") +
         "<h2>Person</h2>" +
         field("name", "Name") +
-        '<label>Profil verknüpfen<input type="text" data-acc-q placeholder="Vorname oder Nickname suchen" /></label>' +
+        (admin ? '<label>Profil verknüpfen<input type="text" data-acc-q placeholder="Vorname oder Nickname suchen" /></label>' +
         '<p class="gin-hint" data-acc-cur>' + (d.account_id ? "Verknüpft: " + esc(d._accName || d.name || d.account_id) + ' · <a href="#" data-ge="unlink">lösen</a>' : "Noch nicht verknüpft. Dann kann der Film später auch in der Freundessuche laufen.") + "</p>" +
-        '<div class="gin-row" data-acc-res></div>' +
+        '<div class="gin-row" data-acc-res></div>' : "") +
         "<h2>Steckbrief</h2>" +
         field("ziel", "Ziel", true) + field("besonderheit", "Besonderheit", true) + field("voraussetzungen", "Voraussetzungen", true) +
         field("trainingskonzept", "Trainingskonzept", true) + field("lifestyle", "Lifestyle", true) + field("geschichte", "Geschichte", true) +
@@ -228,9 +250,12 @@
         '<label>Mini-Interview<textarea data-p="interview">' + esc(parts.interview) + "</textarea></label>" +
         '<label>Alltag<textarea data-p="alltag">' + esc(parts.alltag) + "</textarea></label>" +
         parts.training.slice(0, 3).map(function (t, i) { return "<label>Trainingssequenz " + (i + 1) + '<textarea data-pt="' + i + '">' + esc(t) + "</textarea></label>"; }).join("") +
-        "<h2>Veröffentlichen</h2>" +
-        '<label class="gin-check"><input type="checkbox" data-ge-pub' + (d.published ? " checked" : "") + " /> Für alle sichtbar</label>" +
-        field("sort", "Reihenfolge (kleine Zahl steht oben)") +
+        (admin
+          ? "<h2>Freigabe</h2>" +
+            '<label class="gin-check"><input type="checkbox" data-ge-pub' + (d.published ? " checked" : "") + " /> Veröffentlicht, für alle sichtbar</label>" +
+            field("sort", "Reihenfolge (kleine Zahl steht oben)") +
+            (r && stNow === "eingereicht" ? '<div class="gin-row" style="margin-top:14px"><button type="button" class="gin-btn is-dark" data-ge="approve">Freigeben</button><button type="button" class="gin-btn" data-ge="reject">Ablehnen</button></div>' : "")
+          : '<div class="gin-row" style="margin-top:26px"><button type="button" class="gin-btn is-dark" data-ge="submit">' + (stNow === "eingereicht" ? "Erneut einreichen" : "Zur Prüfung einreichen") + "</button></div>") +
         (r ? '<div class="gin-row" style="margin-top:30px"><button type="button" class="gin-btn" data-ge="delete">Beitrag löschen</button></div>' : "") +
         "</div>";
     }
@@ -239,7 +264,7 @@
       [].forEach.call(page.querySelectorAll("[data-p]"), function (x) { parts[x.getAttribute("data-p")] = x.value; });
       [].forEach.call(page.querySelectorAll("[data-pt]"), function (x) { parts.training[+x.getAttribute("data-pt")] = x.value; });
       var pub = page.querySelector("[data-ge-pub]");
-      d.published = !!(pub && pub.checked);
+      if (pub) d.published = !!pub.checked;
     }
     paint();
     document.body.appendChild(page);
@@ -292,6 +317,18 @@
         });
         return;
       }
+      if (a === "approve") { d.published = true; a = "save"; }
+      if (a === "reject") {
+        GoDialog.prompt("Warum lehnst Du ab? Die Person sieht die Begründung.", "", { multiline: true, ok: "Ablehnen", cancel: "Abbrechen" }).then(function (why) {
+          if (why === null) return;
+          host.rest("go_inspiration?id=eq." + encodeURIComponent(r.id), { method: "PATCH", prefer: "return=minimal", body: { status: "abgelehnt", published: false, review_note: String(why || "").trim() || null, updated_at: new Date().toISOString() } })
+            .then(function () { page.remove(); if (host.toast) host.toast("Abgelehnt"); if (onChange) onChange(); })
+            .catch(function () { GoDialog.alert("Ging nicht."); });
+        });
+        return;
+      }
+      var submitting = a === "submit";
+      if (submitting) a = "save";
       if (a === "save") {
         if (!String(d.name || "").trim()) { GoDialog.alert("Bitte einen Namen eintragen."); return; }
         var body = {
@@ -300,17 +337,21 @@
           trainingskonzept: d.trainingskonzept || null, lifestyle: d.lifestyle || null, geschichte: d.geschichte || null,
           editorial: d.editorial || null, photos: d.photos.slice(0, 3), film_url: d.film_url || null,
           film_parts: { interview: parts.interview || "", alltag: parts.alltag || "", training: parts.training.filter(function (x) { return String(x || "").trim(); }) },
-          published: !!d.published, sort: parseInt(d.sort, 10) || 0, updated_at: new Date().toISOString()
+          published: admin ? !!d.published : false, sort: parseInt(d.sort, 10) || 0, updated_at: new Date().toISOString()
         };
-        var ask = d.published && !(r && r.published)
+        if (admin) body.status = d.published ? "veroeffentlicht" : (d.status === "veroeffentlicht" ? "entwurf" : d.status || "entwurf");
+        else { body.account_id = host.me(); body.status = submitting ? "eingereicht" : (d.status === "eingereicht" ? "eingereicht" : "entwurf"); delete body.sort; }
+        var ask = admin && d.published && !(r && r.published)
           ? GoDialog.confirm("Beitrag für alle veröffentlichen?", { ok: "Veröffentlichen", cancel: "Abbrechen" })
+          : submitting
+          ? GoDialog.confirm("Zur Prüfung einreichen?", { body: "Wir schauen uns Deinen Beitrag an, bearbeiten ihn bei Bedarf und geben ihn frei.", ok: "Einreichen", cancel: "Abbrechen" })
           : Promise.resolve(true);
         ask.then(function (yes) {
           if (!yes) return;
           var req = r
             ? host.rest("go_inspiration?id=eq." + encodeURIComponent(r.id), { method: "PATCH", prefer: "return=minimal", body: body })
             : host.rest("go_inspiration", { method: "POST", prefer: "return=minimal", body: Object.assign({ created_by: host.me() || null }, body) });
-          req.then(function () { page.remove(); if (host.toast) host.toast("Gespeichert"); if (onChange) onChange(); })
+          req.then(function () { page.remove(); if (host.toast) host.toast(submitting ? "Eingereicht. Du hörst von uns." : "Gespeichert"); if (onChange) onChange(); })
             .catch(function (err) { GoDialog.alert(missing(err) ? "Speichern geht erst mit go-inspiration.sql in Supabase." : "Speichern ging nicht."); });
         });
       }
