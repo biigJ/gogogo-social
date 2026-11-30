@@ -14,6 +14,11 @@
 
   var NEWS = [
     {
+      key: "news:2026-11-30-ernaehrung-4w",
+      at: "2026-11-30T18:30:00Z",
+      text: "Plus → Ernährung ist jetzt eine 4-Wochen-Challenge: „Starte 4 Wochen“, Freunde einladen oder Trainer buchen."
+    },
+    {
       key: "news:2026-11-30-chat-liste",
       at: "2026-11-30T18:00:00Z",
       text: "Chat neu sortiert: Filter oben (Ungelesen, Personen, Kreise), neue Nachrichten mit rotem Punkt."
