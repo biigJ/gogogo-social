@@ -54,10 +54,9 @@
     /* Auswahl wie das Aktuell-Dropdown: Pille mit Pfeil, Liste beim Antippen */
     "select.god__vis{-webkit-appearance:none;appearance:none;min-width:0;max-width:62vw;padding:0 34px 0 16px;text-overflow:ellipsis;background:transparent url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%232A2118' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") no-repeat right 12px center/12px 12px}" +
     "select.god__vis.is-on{background:#2A2118 url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%23F6F1E8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") no-repeat right 12px center/12px 12px}" +
-    ".god__planrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center;margin:0 0 12px}" +
+    ".god__planrow{margin:0 0 12px}" +
     ".god__planrow .god__wheel{margin:0}" +
     ".god__wheel--sm{height:132px;padding:44px 0}" +
-    ".god__planrow .god__btn--now{margin:0;height:132px;border-radius:14px}" +
     ".god__area{min-height:88px;padding:10px 12px;resize:none;font-family:inherit}" +
     ".god__file{display:flex;align-items:center;justify-content:center;cursor:pointer}" +
     ".god__row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}" +
@@ -422,22 +421,16 @@
       pw.className = "god__center";
       pw.appendChild(pill);
       card.appendChild(pw);
+      /* untereinander: Uhrzeit-Rad, „Eintragen“, „Sofort starten“ (Rahmen), „Abbrechen“ – alle Knöpfe gleich hoch */
       var row = document.createElement("div");
       row.className = "god__planrow";
-      var wh = wheelEl(opts.times && opts.times.length ? opts.times : ["jetzt"], true, opts.time);
+      var hasTimes = !!(opts.times && opts.times.length);
+      var wh = wheelEl(hasTimes ? opts.times : ["jetzt"], true, opts.time);
       /* Voreinstellung (z. B. Schritte 22:00) in die Mitte scrollen */
       if (opts.time) setTimeout(function () { var on = wh.el.querySelector(".is-on"); if (on) wh.el.scrollTop = on.offsetTop - wh.el.clientHeight / 2 + on.offsetHeight / 2; }, 0);
-      row.appendChild(wh.el);
-      var go = document.createElement("button");
-      go.type = "button";
-      go.className = "god__btn god__btn--now";
-      go.textContent = "Sofort starten";
-      go.addEventListener("click", function () { close({ action: "start", time: null, vis: list[vi].value }); });
-      row.appendChild(go);
-      card.appendChild(row);
-      if (opts.times && opts.times.length) {
-        button(card, opts.ok || "Eintragen", "", function () { close({ action: "save", time: wh.value(), vis: list[vi].value }); });
-      }
+      if (hasTimes) { row.appendChild(wh.el); card.appendChild(row); }
+      if (hasTimes) button(card, opts.ok || "Eintragen", "", function () { close({ action: "save", time: wh.value(), vis: list[vi].value }); });
+      button(card, "Sofort starten", hasTimes ? "god__btn--choice" : "", function () { close({ action: "start", time: null, vis: list[vi].value }); });
       button(card, opts.cancel || "Abbrechen", "god__btn--quiet", function () { close(null); });
       return null;
     });
