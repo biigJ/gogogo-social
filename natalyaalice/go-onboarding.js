@@ -35,6 +35,17 @@
     buddy: { title: "Leute zum Trainieren", sub: "Freund einladen oder Gruppen ansehen" }
   };
   var WEGE_LS = "gogogo_start_wege";
+  /* Offene Wege kommen wieder: frühestens nach 20 Stunden, höchstens zweimal, „Nicht mehr zeigen“ beendet es (nur dieses Gerät) */
+  var resume = false, resumeN = 0, dismissed = false;
+  function openKey() { var a = host && host.account ? host.account() : null; return "gogogo_wege_open_" + (a && a.id ? a.id : ""); }
+  function rememberOpen() {
+    if (!wege) return;
+    var open = wege.filter(function (k) { return !wegeDone[k]; });
+    try {
+      if (open.length && !dismissed) localStorage.setItem(openKey(), JSON.stringify({ open: open, n: resumeN + 1, at: Date.now() }));
+      else localStorage.removeItem(openKey());
+    } catch (e) {}
+  }
   function normWege(arr) {
     var a = Array.isArray(arr) ? arr : String(arr || "").split(",");
     var out = WAY_ORDER.filter(function (k) { return a.indexOf(k) !== -1; });
@@ -215,6 +226,7 @@
 
   function finish() {
     clearInterval(watchT);
+    rememberOpen();
     try { localStorage.setItem(key(), "1"); } catch (e) {}
     var a = host.account();
     if (a && a.id) {
@@ -294,13 +306,13 @@
       return;
     }
     var all = wege.every(function (k) { return wegeDone[k]; });
-    shell(all ? "Alles eingerichtet" : "Deine Wege",
-      all ? "Den Rest zeigt Dir die App, wenn Du ihn brauchst." : "Was Du angekreuzt hast. Tipp an, womit Du anfängst.",
+    shell(all ? "Alles eingerichtet" : resume ? "Noch offen" : "Deine Wege",
+      all ? "Den Rest zeigt Dir die App, wenn Du ihn brauchst." : resume ? "Das hattest Du Dir vorgenommen. Tipp an, was Du jetzt einrichtest." : "Was Du angekreuzt hast. Tipp an, womit Du anfängst.",
       wege.map(function (k, i) {
         return '<button type="button" class="gob__way' + (wegeDone[k] ? " is-done" : "") + '" data-gob-way="' + k + '"><i>' + (wegeDone[k] ? "✓" : i + 1) + "</i>" +
           "<span><b>" + esc(WAY[k].title) + "</b><small>" + esc(WAY[k].sub) + "</small></span></button>";
       }).join(""),
-      all ? "Los geht's" : "Erst mal umsehen", { noLater: true });
+      all ? "Los geht's" : resume ? "Später" : "Erst mal umsehen", resume && !all ? { later: "Nicht mehr zeigen" } : { noLater: true });
   }
 
   function onClickWege(e) {
@@ -326,6 +338,7 @@
     var name = wegeSteps()[step];
     if (name === "welcome") { saveConsent(); next(); homeHint(); return; }
     if (name === "about") { saveAbout(t.hasAttribute("data-gob-later")); next(); return; }
+    if (t.hasAttribute("data-gob-later")) dismissed = true;
     finish();
   }
 
@@ -425,7 +438,7 @@
   function begin() {
     if (!host || root) return;
     ensureCss();
-    step = 0;
+    step = resume && wege ? wegeSteps().length - 1 : 0;
     wegeDone = {};
     root = document.createElement("div");
     root.className = "gob";
@@ -442,6 +455,12 @@
     host = h || host;
     var a = host && host.account ? host.account() : null;
     if (!a || !a.id) return;
+    try {
+      var o = JSON.parse(localStorage.getItem(openKey()) || "null");
+      var ow = o && normWege(o.open);
+      if (ow && o.n >= 3) localStorage.removeItem(openKey());
+      else if (ow && Date.now() - (o.at || 0) > 20 * 36e5) { wege = ow; resume = true; resumeN = o.n || 1; dismissed = false; begin(); return; }
+    } catch (e0) {}
     try { if (localStorage.getItem(key())) return; } catch (e) {}
     host.rest("go_accounts?id=eq." + encodeURIComponent(a.id) + "&select=created_at,onboarded_at,start_wege")
       .catch(function () {
