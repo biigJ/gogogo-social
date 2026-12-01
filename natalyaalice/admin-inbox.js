@@ -414,6 +414,8 @@
           "<p><b>" + esc(r.name) + "</b>" + (r.status === "neu" ? ' <span class="ga-new">neu</span>' : "") + "</p>" +
           '<span class="ga-when">' + (r.interests || []).map(function (k) { return esc(WL_INT[k] || k); }).join(" · ") + "</span>" +
           '<span class="ga-when"><a href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(c) + "</a>" +
+          (r.phone ? ' · <a href="https://wa.me/' + esc(String(r.phone).replace(/[^\d+]/g, "").replace(/^00/, "+").replace(/^0/, "+49").replace(/^\+/, "")) + '" target="_blank" rel="noopener">WhatsApp ' + esc(r.phone) + "</a>" : "") +
+          (r.code_sent ? " · Code verschickt" : "") +
           (r.referred_by ? " · empfohlen von " + esc(r.referred_by) : "") + " · " + esc(when(r.created_at)) +
           (r.source && r.source !== "start" ? " · " + esc(r.source) : "") + "</span></div>" +
           '<div class="ga-acts">' + b("kontaktiert", "Kontaktiert") + b("eingeladen", "Eingeladen") + "</div></div>";
