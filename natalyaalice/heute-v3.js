@@ -345,6 +345,12 @@
   }
 
   /* Plan-Events ohne gewählte Uhrzeit stehen auf genau 12:00:00 UTC. */
+  /* 12:00:00 UTC ist der Marker „ohne Uhrzeit“ (13:00 im Winter, 14:00 im Sommer).
+     Wählt jemand genau diese Uhrzeit, eine Sekunde später speichern, damit sie angezeigt wird. */
+  function noNoon(d) {
+    if (d && !isNaN(d.getTime()) && d.getUTCHours() === 12 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0) return new Date(d.getTime() + 1000);
+    return d;
+  }
   function hasTime(ev) {
     if (!ev || !ev.starts_at) return false;
     var d = new Date(ev.starts_at);
@@ -5395,7 +5401,7 @@
       save.textContent = "Event anlegen";
       save.addEventListener("click", function () {
         var t = times[Math.max(0, Math.min(times.length - 1, Math.round(col.scrollTop / 44)))];
-        var startsAt = new Date(dayPick + "T" + t + ":00" + berlinOffset(dayPick)).toISOString();
+        var startsAt = noNoon(new Date(dayPick + "T" + t + ":00" + berlinOffset(dayPick))).toISOString();
         save.disabled = true;
         loadZirkelCourse().then(function (cid) {
           return createUnplannedEvent({
@@ -6267,7 +6273,7 @@
         var day = todayIso();
         var hh = (r.time.length === 4 ? "0" : "") + r.time;
         var off = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", timeZoneName: "longOffset" }).format(new Date(day + "T12:00:00Z")).match(/GMT([+-]\d{2}):?(\d{2})?/);
-        p.starts_at = day + "T" + hh + ":00" + (off ? off[1] + ":" + (off[2] || "00") : "+01:00");
+        p.starts_at = noNoon(new Date(day + "T" + hh + ":00" + (off ? off[1] + ":" + (off[2] || "00") : "+01:00"))).toISOString();
         return createUnplannedEvent(p)
           .then(function (nev) { return markReplaced(replace, nev); })
           .then(function () { if (global.GoTama) GoTama.invalidate(); return refresh(); })
@@ -6452,8 +6458,7 @@
       var hh = (hm[0].length === 1 ? "0" : "") + hm[0];
       var off = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", timeZoneName: "longOffset" }).format(new Date(toIso + "T12:00:00Z")).match(/GMT([+-]\d{2}):?(\d{2})?/);
       var nd = new Date(toIso + "T" + hh + ":" + hm[1] + ":00" + (off ? off[1] + ":" + (off[2] || "00") : "+01:00"));
-      /* 12:00 UTC heißt in der App „ohne Uhrzeit“: gewählte 13:00 (Winter) eine Sekunde später speichern */
-      if (!isNaN(nd.getTime()) && nd.getUTCHours() === 12 && nd.getUTCMinutes() === 0) nd = new Date(nd.getTime() + 1000);
+      nd = noNoon(nd);
       return moveToTomorrowNow(ev, isNaN(nd.getTime()) ? d : nd);
     });
   }

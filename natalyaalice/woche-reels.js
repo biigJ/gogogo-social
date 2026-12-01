@@ -2865,6 +2865,7 @@
     for (var i = 0; i < ZREC_WEEKS; i++) {
       var d = addDays(first, i * 7);
       var at = new Date(d + "T" + z.time + ":00" + berlinOffsetOf(d));
+      if (at.toISOString().slice(11, 19) === "12:00:00") at = new Date(at.getTime() + 1000);
       if (at.getTime() > Date.now()) dates.push({ day: d, at: at.toISOString() });
     }
     var note = global.GoZirkelSetup ? GoZirkelSetup.toNote({ mode: "single", rounds: 6, workSec: 240, restSec: 30 }) : null;
@@ -4587,6 +4588,8 @@
     var iso = dayKey(ev.starts_at);
     var starts = iso + "T" + pad2(h) + ":" + pad2(m) + ":00" + berlinOffsetSuffix(iso);
     if (isNaN(new Date(starts).getTime())) return;
+    /* 12:00:00 UTC = „ohne Uhrzeit“: gewählte Mittagszeit eine Sekunde später */
+    if (new Date(starts).toISOString().slice(11, 19) === "12:00:00") starts = new Date(new Date(starts).getTime() + 1000).toISOString();
     return materializeEvent(ev)
       .then(function (real) {
         eventId = real.id;
