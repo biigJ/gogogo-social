@@ -8,6 +8,10 @@
  *           · 3 Alltag (Rad, Spazieren, Schritte, Morgenroutine) · 4 Wochenplan wählen oder „Erst mal umsehen“.
  * Antworten: go_accounts.training_prefs (go-training-prefs.sql), Regeln in plan-rules.js (Verteilung der Tage, Schrittziel).
  * Darstellung, Foto und Circle kommen später über Einstellungen und Plus, damit man die App erst ansehen kann.
+ * Drei Wege (go-start-wege.sql): wer auf der Startseite Leute, Plan oder Zirkel angekreuzt hat, bekommt
+ *   1 Zustimmen · 2 Kurz zu Dir (Level, Einschränkung, Ort; nur mit Plan) · 3 Deine Wege (nur die angekreuzten, in
+ *   beliebiger Reihenfolge, danach zurück hierher). Plus bleibt für neue Konten leer, Plus-Punkte kommen in der Nutzung.
+ *   Test: /workout/?onboarding=1&wege=plan,zirkel,buddy
  * Durchlaufen merkt sich das Gerät (localStorage) und das Konto (go_accounts.onboarded_at, go-onboarding.sql).
  */
 (function (global) {
@@ -20,6 +24,23 @@
   /* Antworten (go_accounts.training_prefs) */
   var prefs = { kraft: "", fixed_day: null, place: "", club: { on: false, days: [], sport: "" }, bike: "", walk: "", steps: "", morning: null };
   var DAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+  /* Drei Wege: null = alter Ablauf */
+  var wege = null;
+  var wegeDone = {};
+  var about = { level: null, limits: [], place: "" };
+  var WAY_ORDER = ["plan", "zirkel", "buddy"];
+  var WAY = {
+    plan: { title: "Dein Wochenplan", sub: "Ziel wählen, passenden Plan übernehmen" },
+    zirkel: { title: "Zirkeltraining", sub: "Circle beitreten und mittrainieren" },
+    buddy: { title: "Leute zum Trainieren", sub: "Freund einladen oder Gruppen ansehen" }
+  };
+  var WEGE_LS = "gogogo_start_wege";
+  function normWege(arr) {
+    var a = Array.isArray(arr) ? arr : String(arr || "").split(",");
+    var out = WAY_ORDER.filter(function (k) { return a.indexOf(k) !== -1; });
+    return out.length ? out : null;
+  }
+  function wegeSteps() { return wege && wege.indexOf("plan") !== -1 ? ["welcome", "about", "hub"] : ["welcome", "hub"]; }
 
   function key() {
     var a = host && host.account ? host.account() : null;
@@ -54,6 +75,10 @@
     ".gob__input{display:block;width:100%;box-sizing:border-box;margin-top:8px;min-height:44px;padding:0 14px;border-radius:12px;border:1.5px solid rgba(42,33,24,.3);background:#fff;font:inherit;font-size:15px}" +
     ".gob__sum{margin:14px 0 0;padding:14px;border-radius:14px;background:#fff;font-size:14px;line-height:1.5}" +
     ".gob__body.is-form{justify-content:flex-start}" +
+    ".gob__way{display:flex;align-items:center;gap:14px;width:100%;min-height:76px;margin:0 0 10px;padding:14px 18px;border:0;border-radius:18px;background:#fff;color:#2A2118;font:inherit;text-align:left;cursor:pointer}" +
+    ".gob__way span{flex:1;min-width:0}.gob__way b{display:block;font-size:17px}.gob__way small{display:block;margin-top:3px;font-size:14px;color:rgba(42,33,24,.65)}" +
+    ".gob__way i{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;background:#C7413B;color:#fff}" +
+    ".gob__way.is-done{background:transparent;box-shadow:inset 0 0 0 1.5px rgba(42,33,24,.2)}.gob__way.is-done i{background:#2A2118}" +
     "body.gob-open .app-pill{display:none !important}";
 
   function ensureCss() {
@@ -65,11 +90,12 @@
   }
 
   var STEPS = 4;
+  function stepCount() { return wege ? wegeSteps().length : STEPS; }
 
   function shell(title, lead, inner, main, opts) {
     opts = opts || {};
     var dots = "";
-    for (var i = 0; i < STEPS; i++) dots += '<span class="gob__dot' + (i === step ? " is-on" : "") + '"></span>';
+    for (var i = 0, nSt = stepCount(); i < nSt; i++) dots += '<span class="gob__dot' + (i === step ? " is-on" : "") + '"></span>';
     root.innerHTML =
       '<div class="gob__top">' + dots + "</div>" +
       '<div class="gob__body' + (opts.form ? " is-form" : "") + '"><h2>' + esc(title) + "</h2>" + (lead ? '<p class="gob__lead">' + lead + "</p>" : "") + inner + "</div>" +
@@ -79,6 +105,7 @@
 
   function paint() {
     if (!root) return;
+    if (wege) { paintWege(); return; }
     if (step === 0) {
       shell("Willkommen bei gogogo", "Kurz zustimmen, dann kannst Du Dich umsehen.",
         '<label class="gob__check"><input type="checkbox" data-gob-c="privacy"' + (consent.privacy ? " checked" : "") + " />" +
@@ -187,6 +214,7 @@
   }
 
   function finish() {
+    clearInterval(watchT);
     try { localStorage.setItem(key(), "1"); } catch (e) {}
     var a = host.account();
     if (a && a.id) {
@@ -201,11 +229,12 @@
 
   function next() {
     step += 1;
-    if (step >= STEPS) { finish(); return; }
+    if (step >= stepCount()) { finish(); return; }
     paint();
   }
 
   function onClick(e) {
+    if (wege) { onClickWege(e); return; }
     var pk = e.target.closest("[data-gob-pick]");
     if (pk) { var se = root.querySelector("[data-gob-sport]"); if (se) prefs.club.sport = se.value; pick(pk.getAttribute("data-gob-pick"), pk.getAttribute("data-v")); return; }
     var t = e.target.closest("[data-gob-next],[data-gob-later]");
@@ -235,11 +264,169 @@
     }
   }
 
-  function start(h) {
+  /* ---------- Drei Wege ---------- */
+  function paintWege() {
+    var name = wegeSteps()[step];
+    if (name === "welcome") {
+      var a = host.account() || {};
+      var first = String(a.name || "").split(" ")[0];
+      shell("Willkommen" + (first ? ", " + first : ""), "Kurz zustimmen, dann geht es los.",
+        '<label class="gob__check"><input type="checkbox" data-gob-c="privacy"' + (consent.privacy ? " checked" : "") + " />" +
+        '<span>Ich habe die <a href="/datenschutz/?from=app" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen. Meine Angaben und Trainings werden für die App gespeichert, Freunde und mein Coach sehen meine geplanten und erledigten Trainings.</span></label>' +
+        '<label class="gob__check"><input type="checkbox" data-gob-c="wa"' + (consent.wa ? " checked" : "") + " />" +
+        "<span>Jeden Abend um 19 Uhr eine kurze WhatsApp-Erinnerung (freiwillig, jederzeit abschaltbar).</span></label>",
+        "Zustimmen und weiter", { disabled: !consent.privacy, noLater: true });
+      return;
+    }
+    if (name === "about") {
+      var LIM = global.GoPlanRules && GoPlanRules.LIMITS ? GoPlanRules.LIMITS : [];
+      function aChips(key, list, multi) {
+        return '<div class="gob__chips">' + list.map(function (o) {
+          var on = multi ? (o[0] === "keine" ? about.limits.length === 0 && about.limitsSet : about.limits.indexOf(o[0]) !== -1) : String(about[key]) === String(o[0]);
+          return '<button type="button" class="gob__chip' + (on ? " is-on" : "") + '" data-gob-about="' + key + '" data-v="' + esc(o[0]) + '">' + esc(o[1]) + "</button>";
+        }).join("") + "</div>";
+      }
+      shell("Kurz zu Dir", "Damit der Plan passt. Drei Fragen, alles antippen.",
+        q("Wie sportlich bist Du gerade?", "", aChips("level", [[1, "Wiedereinstieg"], [2, "Freizeitsport"], [3, "Ambitioniert"]])) +
+        q("Hast Du eine Einschränkung?", "Mehrere möglich.", aChips("limits", [["keine", "Keine"]].concat(LIM.map(function (l) { return [l.key, l.label]; })), true)) +
+        q("Wo trainierst Du?", "", aChips("place", [["zuhause", "Ohne Geräte"], ["hanteln", "Mit Hanteln"], ["gym", "Fitnessstudio"]])),
+        "Weiter", { form: true, later: "Überspringen" });
+      return;
+    }
+    var all = wege.every(function (k) { return wegeDone[k]; });
+    shell(all ? "Alles eingerichtet" : "Deine Wege",
+      all ? "Den Rest zeigt Dir die App, wenn Du ihn brauchst." : "Was Du angekreuzt hast. Tipp an, womit Du anfängst.",
+      wege.map(function (k, i) {
+        return '<button type="button" class="gob__way' + (wegeDone[k] ? " is-done" : "") + '" data-gob-way="' + k + '"><i>' + (wegeDone[k] ? "✓" : i + 1) + "</i>" +
+          "<span><b>" + esc(WAY[k].title) + "</b><small>" + esc(WAY[k].sub) + "</small></span></button>";
+      }).join(""),
+      all ? "Los geht's" : "Erst mal umsehen", { noLater: true });
+  }
+
+  function onClickWege(e) {
+    var ab = e.target.closest("[data-gob-about]");
+    if (ab) {
+      var k = ab.getAttribute("data-gob-about"), v = ab.getAttribute("data-v");
+      if (k === "limits") {
+        about.limitsSet = true;
+        if (v === "keine") about.limits = [];
+        else { var at = about.limits.indexOf(v); if (at >= 0) about.limits.splice(at, 1); else about.limits.push(v); }
+      } else if (k === "level") about.level = about.level === Number(v) ? null : Number(v);
+      else about[k] = about[k] === v ? "" : v;
+      var keep = root.querySelector(".gob__body") ? root.querySelector(".gob__body").scrollTop : 0;
+      paint();
+      var b = root.querySelector(".gob__body");
+      if (b) b.scrollTop = keep;
+      return;
+    }
+    var w = e.target.closest("[data-gob-way]");
+    if (w) { runWay(w.getAttribute("data-gob-way")); return; }
+    var t = e.target.closest("[data-gob-next],[data-gob-later]");
+    if (!t) return;
+    var name = wegeSteps()[step];
+    if (name === "welcome") { saveConsent(); next(); homeHint(); return; }
+    if (name === "about") { saveAbout(t.hasAttribute("data-gob-later")); next(); return; }
+    finish();
+  }
+
+  /* Level, Einschränkung, Ort in training_prefs ergänzen (plan-picker.js liest sie beim Öffnen) */
+  var aboutSaved = Promise.resolve();
+  function saveAbout(skip) {
+    var a = host.account();
+    if (!a || !a.id || skip) return;
+    var base = a.training_prefs && typeof a.training_prefs === "object" ? a.training_prefs : {};
+    var body = {};
+    Object.keys(base).forEach(function (k) { body[k] = base[k]; });
+    body.level = about.level || null;
+    body.limits = about.limits.slice();
+    if (about.place) body.place = about.place;
+    body.at = new Date().toISOString();
+    aboutSaved = host.rest("go_accounts?id=eq." + encodeURIComponent(a.id), { method: "PATCH", prefer: "return=minimal", body: { training_prefs: body } }).catch(function () {});
+    try { a.training_prefs = body; } catch (e) {}
+  }
+
+  /* Weg öffnen, Erste Schritte ausblenden; wenn kein Fenster des Wegs mehr offen ist, zurück zu „Deine Wege“ */
+  var watchT = null;
+  function flowOpen() {
+    return !!document.querySelector(".gpl, .god, .sand-modal:not([hidden])");
+  }
+  function runWay(k) {
+    if (!root) return;
+    root.style.display = "none";
+    document.body.classList.remove("gob-open");
+    if (k === "plan") aboutSaved.then(function () { if (host.openPlan) host.openPlan(function () { wegeDone.plan = true; }); });
+    else if (k === "zirkel") { if (host.openCircle) host.openCircle(); }
+    else if (k === "buddy") buddyWay();
+    var t0 = Date.now(), saw = false, quiet = 0;
+    clearInterval(watchT);
+    watchT = setInterval(function () {
+      if (!root) { clearInterval(watchT); return; }
+      if (flowOpen()) { saw = true; quiet = 0; return; }
+      quiet += 300;
+      if ((saw && quiet >= 600) || (!saw && Date.now() - t0 > 3000)) {
+        clearInterval(watchT);
+        /* erledigt: Plan angewendet (Rückruf), Zirkel-Login steht, Freund eingeladen (buddyWay) */
+        if (k === "zirkel" && host.zirkelOk && host.zirkelOk()) wegeDone.zirkel = true;
+        root.style.display = "";
+        document.body.classList.add("gob-open");
+        paint();
+      }
+    }, 300);
+  }
+
+  function buddyWay() {
+    if (!global.GoDialog) return;
+    var a = host.account() || {};
+    var first = String(a.name || "").split(" ")[0];
+    global.GoDialog.choose("Leute zum Trainieren", [
+      { label: "Freund per WhatsApp einladen", value: "invite" },
+      { label: "Freunde und Gruppen ansehen", value: "team" }
+    ], { sub: "Zu zweit hält man durch. Lade jemanden ein oder schau, wer schon da ist.", cancel: "Später" }).then(function (v) {
+      if (v === "invite") {
+        var url = location.origin + "/?i=buddy" + (first ? "&ref=" + encodeURIComponent(first) : "");
+        var text = "Ich trainiere jetzt mit gogogo. Komm mit: " + url;
+        wegeDone.buddy = true;
+        if (navigator.share) navigator.share({ text: text }).catch(function () {});
+        else global.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
+      } else if (v === "team") {
+        wegeDone.buddy = true;
+        clearInterval(watchT);
+        finish();
+        if (host.openTeam) host.openTeam();
+      }
+    });
+  }
+
+  /* Häkchen der Startseite: Test-Parameter, dieses Gerät, Konto, sonst Warteliste mit gleicher E-Mail */
+  function loadWege(row) {
+    var a = host.account() || {};
+    var fromUrl = null, fromLs = null;
+    try { fromUrl = normWege(new URLSearchParams(location.search).get("wege")); } catch (e) {}
+    if (fromUrl) return Promise.resolve(fromUrl);
+    try { fromLs = normWege(JSON.parse(localStorage.getItem(WEGE_LS) || "null")); } catch (e) {}
+    var fromAcc = normWege((row && row.start_wege) || a.start_wege);
+    var save = function (w) {
+      if (w && !fromAcc && a.id) host.rest("go_accounts?id=eq." + encodeURIComponent(a.id), { method: "PATCH", prefer: "return=minimal", body: { start_wege: w } }).catch(function () {});
+      try { localStorage.removeItem(WEGE_LS); } catch (e) {}
+      return w;
+    };
+    if (fromLs || fromAcc) return Promise.resolve(save(fromLs || fromAcc));
+    return host.rest("rpc/go_my_start_wege", { method: "POST", body: {} })
+      .then(function (r) { return save(normWege(r)); })
+      .catch(function () { return null; });
+  }
+
+  function start(h, row) {
     host = h || host;
+    if (!host || root) return;
+    if (row !== undefined) return begin();
+    loadWege(null).then(function (w) { wege = w; begin(); });
+  }
+  function begin() {
     if (!host || root) return;
     ensureCss();
     step = 0;
+    wegeDone = {};
     root = document.createElement("div");
     root.className = "gob";
     root.setAttribute("role", "dialog");
@@ -256,7 +443,10 @@
     var a = host && host.account ? host.account() : null;
     if (!a || !a.id) return;
     try { if (localStorage.getItem(key())) return; } catch (e) {}
-    host.rest("go_accounts?id=eq." + encodeURIComponent(a.id) + "&select=created_at,onboarded_at")
+    host.rest("go_accounts?id=eq." + encodeURIComponent(a.id) + "&select=created_at,onboarded_at,start_wege")
+      .catch(function () {
+        return host.rest("go_accounts?id=eq." + encodeURIComponent(a.id) + "&select=created_at,onboarded_at");
+      })
       .catch(function () {
         return host.rest("go_accounts?id=eq." + encodeURIComponent(a.id) + "&select=created_at");
       })
@@ -265,7 +455,7 @@
         if (r.onboarded_at) { try { localStorage.setItem(key(), "1"); } catch (e) {} return; }
         var age = Date.now() - new Date(r.created_at || 0).getTime();
         if (!(age >= 0 && age < 14 * 864e5)) { try { localStorage.setItem(key(), "1"); } catch (e) {} return; }
-        start(host);
+        return loadWege(r).then(function (w) { wege = w; start(host, r); });
       })
       .catch(function () {});
   }

@@ -148,7 +148,7 @@
             source: (qs.get("utm_source") || qs.get("src") || "start").slice(0, 40) }) });
         if (!r.ok && !sent) throw new Error(r.status);
       } catch (err2) { msg.textContent = "Das hat nicht geklappt. Versuch es bitte noch einmal."; go.disabled = false; return; }
-      me = { first: first, email: email };
+      me = { first: first, email: email, ints: ints };
       $("f").style.display = "none";
       $("has").style.display = "none";
       if (sent) {
@@ -178,6 +178,8 @@
         if (!res.ok) throw new Error("konto");
         var acc = (await res.json() || [])[0];
         if (!acc) throw new Error("konto");
+        /* Häkchen steuern die ersten Schritte in der App (go-onboarding.js, go-start-wege.sql) */
+        try { localStorage.setItem("gogogo_start_wege", JSON.stringify(me.ints || [])); } catch (e3) {}
         try { localStorage.removeItem(PENDING); if (window.GoAccountSession) GoAccountSession.save(acc); else localStorage.setItem("gogogo_go_account", JSON.stringify(acc)); } catch (e2) {}
         location.replace("/workout/");
       } catch (err) {

@@ -4,6 +4,8 @@
  *   GoPlanRules.note(ds, order, prefs)   kurzer Text zur Verteilung (fester Termin, Abstand, Verein)
  *   GoPlanRules.krafWant(prefs)     gewünschte Anzahl Kraft-Einheiten (für die Sortierung der Pläne)
  *   GoPlanRules.steps(prefs)        { now, start, target, bike } Schrittziel und Rad-Anrechnung
+ *   GoPlanRules.fit(course, prefs)  0 passt am besten … höher passt schlechter (Level, Einschränkung aus „Kurz zu Dir“)
+ *   GoPlanRules.LIMITS              Einschränkungen für „Kurz zu Dir“ → courses.restrictions
  *
  * Kraft: ein Tag ist der feste Termin (nicht verhandelbar). Die zweite Einheit liegt 1 bis 3 Ruhetage
  * entfernt (bevorzugt 2 Ruhetage, dann ist der Abstand in beiden Richtungen der Woche ähnlich).
@@ -21,6 +23,34 @@
   var BIKE_MIN = { nie: 0, manchmal: 10, taeglich: 25 };
   var STEP_TARGET = 8000;
   var STEPS_PER_BIKE_MIN = 100;
+
+  /* „Kurz zu Dir“ (go-onboarding.js): Einschränkung → Einträge in courses.restrictions bzw. Ziel des Plans */
+  var LIMITS = [
+    { key: "ruecken", label: "Rücken", res: ["Rundrücken", "LWS leicht eingeschränkt", "BWS leicht eingeschränkt", "HWS leicht eingeschränkt"], goals: ["ruecken", "haltung"] },
+    { key: "schulter", label: "Schulter oder Arm", res: ["Schulterschmerzen", "Tennisarm"], goals: [] },
+    { key: "knie", label: "Knie", res: [], goals: ["gelenke"] },
+    { key: "huefte", label: "Hüfte", res: ["Hüftmobilität eingeschränkt"], goals: ["beweglich"] },
+    { key: "fuss", label: "Fuß", res: ["Fuß verletzt"], goals: [] },
+    { key: "herz", label: "Blutdruck, Asthma, Gewicht", res: ["Bluthochdruck", "Asthma", "Adipositas"], goals: [] },
+    { key: "wechseljahre", label: "Wechseljahre", res: ["Menopause"], goals: [] }
+  ];
+  /* passt der Plan zu einer der Einschränkungen? */
+  function limitHit(c, limits) {
+    var res = (c && c.restrictions) || [], goals = (c && c.goals) || [];
+    return (limits || []).some(function (k) {
+      var L = LIMITS.filter(function (x) { return x.key === k; })[0];
+      if (!L) return false;
+      return L.res.some(function (r) { return res.indexOf(r) !== -1; }) || L.goals.some(function (g) { return goals.indexOf(g) !== -1; });
+    });
+  }
+  /* Sortierwert: zuerst Pläne für die eigene Einschränkung, dann normale, zuletzt Pläne für fremde Einschränkungen; dann Level-Abstand */
+  function fit(c, p) {
+    var limits = (p && p.limits) || [];
+    var special = !!((c && c.restrictions) || []).length;
+    var lim = limits.length ? (limitHit(c, limits) ? 0 : special ? 2 : 1) : (special ? 1 : 0);
+    var lv = p && p.level ? Math.abs((Number(c && c.level) || 2) - Number(p.level)) : 0;
+    return lim * 10 + lv;
+  }
 
   function kraftWant(p) { return p && KRAFT_WANT[p.kraft] != null ? KRAFT_WANT[p.kraft] : null; }
   function round500(n) { return Math.round(n / 500) * 500; }
@@ -117,5 +147,5 @@
     return parts.join(" ");
   }
 
-  global.GoPlanRules = { arrange: arrange, note: note, kraftWant: kraftWant, steps: steps, DAYS_LONG: DAYS_LONG };
+  global.GoPlanRules = { fit: fit, limitHit: limitHit, LIMITS: LIMITS, arrange: arrange, note: note, kraftWant: kraftWant, steps: steps, DAYS_LONG: DAYS_LONG };
 })(window);

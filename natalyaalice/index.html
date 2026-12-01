@@ -9222,8 +9222,8 @@
   <script src="/natalyaalice/bubbles.js?v=bub-20"></script>
   <script src="/natalyaalice/go-covers.js?v=cov-6"></script>
   <script src="/natalyaalice/tamagotchi.js?v=tama-8"></script>
-  <script src="/natalyaalice/plan-rules.js?v=gpr-1"></script>
-  <script src="/natalyaalice/plan-picker.js?v=gpl-16"></script>
+  <script src="/natalyaalice/plan-rules.js?v=gpr-2"></script>
+  <script src="/natalyaalice/plan-picker.js?v=gpl-17"></script>
   <script src="/natalyaalice/ffc-points.js?v=ffp-2"></script>
   <script src="/natalyaalice/exercise-links.js?v=gxl-13"></script>
   <script src="/natalyaalice/orte.js?v=gor-2"></script>
@@ -9237,14 +9237,14 @@
   <script src="/natalyaalice/go-dialog.js?v=dlg-37"></script>
   <script src="/natalyaalice/go-usage.js?v=gus-5"></script>
   <script src="/natalyaalice/go-messages.js?v=msg-48"></script>
-  <script src="/natalyaalice/go-onboarding.js?v=gob-5"></script>
+  <script src="/natalyaalice/go-onboarding.js?v=gob-6"></script>
   <script src="/natalyaalice/go-zirkel-setup.js?v=gz-5"></script>
   <script src="/natalyaalice/ausdauer-timer.js?v=gtm-4"></script>
   <script src="/natalyaalice/share-card.js?v=sc-1"></script>
   <script src="/natalyaalice/heute-v3.js?v=feed-256"></script>
   <script src="/natalyaalice/go-chat.js?v=gch-7"></script>
   <script src="/natalyaalice/place-picker.js?v=pp-4"></script>
-  <script src="/natalyaalice/woche-reels.js?v=woche-139"></script>
+  <script src="/natalyaalice/woche-reels.js?v=woche-140"></script>
   <script src="/natalyaalice/support.js?v=support-44"></script>
   <script src="/natalyaalice/food-challenge.js?v=gfood-5"></script>
   <script src="/natalyaalice/pt-calendar.js?v=gpt-4"></script>
@@ -21167,7 +21167,14 @@
           }
         } catch (eP) {}
         if (plusNewAccount === null) checkPlusNewAccount();
-        return plusNewAccount ? [] : null;
+        /* neues Konto: leere Auswahl merken, sonst zeigt Plus nach 14 Tagen plötzlich alle Kacheln */
+        if (plusNewAccount) {
+          savePlusPick([]);
+          /* die einmaligen Nachträge (Orte, Stressabbau, Inspiration) gelten nur für alte Auswahlen */
+          try { ["_stress", "_inspiration", "_orte"].forEach(function (k) { localStorage.setItem(plusPickKey() + k, "1"); }); } catch (eN) {}
+          return [];
+        }
+        return null;
       }
       function savePlusPick(arr) {
         try { localStorage.setItem(plusPickKey(), JSON.stringify(arr)); } catch (eP) {}
@@ -28688,8 +28695,10 @@
                   if (done) done(url);
                 });
               },
-              openPlan: function () { if (window.WocheReels && WocheReels.openPlanPicker) WocheReels.openPlanPicker(); },
-              openCircle: function () { openCircleJoin(); }
+              openPlan: function (onDone) { if (window.WocheReels && WocheReels.openPlanPicker) WocheReels.openPlanPicker(onDone); },
+              zirkelOk: function () { return !!(window.FFC && FFC.user && FFC.user()); },
+              openCircle: function () { openCircleJoin(); },
+              openTeam: function () { showPlan("team"); }
             };
             var obForce = false;
             try { obForce = new URLSearchParams(location.search).get("onboarding") === "1"; } catch (eOb) {}
