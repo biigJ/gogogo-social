@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#F3EEE4" />
+  <meta name="theme-color" content="#ffffff" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <title>gogogo · Login</title>
@@ -14,103 +14,58 @@
   <link rel="stylesheet" href="/assets/go-orient-lock.css" />
   <script src="/assets/go-orient-lock.js" defer></script>
   <script src="/assets/go-account-session.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/natalyaalice/fonts/fonts.css" />
   <style>
-    /* gogogo App-Design: Sand, Dunkelbraun, Rot als Marke; Playfair für Titel, Inter für Text, Space Grotesk für den Code */
-    :root {
-      --sand: #F3EEE4;
-      --card: #F6F1E8;
-      --ink: #2A2118;
-      --muted: rgba(42, 33, 24, 0.6);
-      --line: rgba(42, 33, 24, 0.18);
-      --red: #C7413B;
-      --ok: #2F6B3F;
-      --serif: "Playfair Display", Georgia, serif;
-      --body: Inter, system-ui, -apple-system, sans-serif;
-      --mono: "Space Grotesk", Inter, system-ui, sans-serif;
-    }
-    *, *::before, *::after { box-sizing: border-box; }
-    html, body { margin: 0; }
-    body {
-      min-height: 100svh;
-      background: var(--sand);
-      color: var(--ink);
-      font: 16px/1.45 var(--body);
-      -webkit-font-smoothing: antialiased;
-      display: flex;
-      flex-direction: column;
-      padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-    }
-    a { color: inherit; }
-    button, input { font: inherit; color: inherit; }
-    :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-
-    .wrap { width: 100%; max-width: 420px; margin: auto; display: grid; gap: 22px; }
-    .brand { display: flex; align-items: center; justify-content: space-between; }
-    .brand a { font: 700 22px/1 var(--mono); letter-spacing: -0.02em; text-decoration: none; }
-    .brand a span { color: var(--red); }
-    .brand small { font-size: 13px; color: var(--muted); }
-
-    .hero { display: grid; justify-items: center; gap: 8px; text-align: center; }
-    .ring { position: relative; width: 168px; height: 168px; }
-    .ring svg { position: absolute; inset: 0; }
-    .ring img { position: absolute; inset: 22px; width: 124px; height: 124px; object-fit: contain; border-radius: 50%; }
-    h1 { margin: 6px 0 0; font: 600 34px/1.1 var(--serif); text-wrap: balance; }
-    .lead { margin: 0; color: var(--muted); font-size: 15px; }
-
-    .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 999px; background: rgba(42, 33, 24, 0.07); }
-    .seg[hidden] { display: none; }
-    .seg button { min-height: 44px; border: 0; border-radius: 999px; background: transparent; font-weight: 600; cursor: pointer; }
-    .seg button[aria-selected="true"] { background: var(--ink); color: var(--sand); }
-
-    form { display: grid; gap: 12px; }
-    form[hidden] { display: none; }
-    .field { display: grid; gap: 6px; }
-    .field > span { font-size: 13px; font-weight: 600; color: var(--muted); }
-    .input {
-      width: 100%; min-height: 52px; padding: 0 16px;
-      border: 1.5px solid var(--line); border-radius: 14px; background: #fff;
-      font-size: 17px;
-    }
-    .input:focus { border-color: var(--ink); outline: none; }
-    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .code {
-      font: 700 34px/1 var(--mono); letter-spacing: 0.35em; text-align: center; padding-left: 0.6em;
-      min-height: 64px;
-    }
-    .code::placeholder { color: rgba(42, 33, 24, 0.25); }
-    .check { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; font-size: 14px; color: var(--muted); }
-    .check input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--ink); }
-    .btn {
-      min-height: 54px; border: 0; border-radius: 999px; background: var(--ink); color: var(--sand);
-      font-size: 17px; font-weight: 700; cursor: pointer;
-    }
-    .btn:disabled { opacity: 0.35; cursor: default; }
-    .quiet { justify-self: center; border: 0; background: none; color: var(--muted); font-size: 14px; text-decoration: underline; cursor: pointer; padding: 6px; }
-    .msg { margin: 0; min-height: 20px; text-align: center; font-size: 14px; font-weight: 600; }
-    .msg.is-error { color: var(--red); }
-    .help { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--card); font-size: 14px; color: var(--muted); }
-    .help[hidden] { display: none; }
-
-    .done { display: grid; gap: 14px; text-align: center; justify-items: center; }
-    .done[hidden] { display: none; }
-    .done .codebig { font: 700 52px/1 var(--mono); letter-spacing: 0.25em; padding-left: 0.25em; }
-    .done p { margin: 0; color: var(--muted); }
-    .done .btn { width: 100%; }
-
-    .foot { margin-top: 28px; text-align: center; font-size: 13px; color: var(--muted); }
-    .foot a { margin: 0 6px; }
-    @media (prefers-reduced-motion: no-preference) {
-      .ring line.is-lit { transition: stroke 0.4s ease; }
-    }
+    /* gleicher Stil wie Startseite: zwei Schnitte (Inter 500, Newsreader kursiv), Schwarz/Weiß/Grau, Linien statt Flächen, Knöpfe 56 px */
+    :root { --ink:#111; --muted:#707070; --line:#e2e2e2; --red:#111; --sand:#fff; }
+    *, *::before, *::after { box-sizing:border-box; }
+    html, body { margin:0; }
+    body { min-height:100svh; background:#fff; color:var(--ink); font:500 17px/1.5 "Inter", system-ui, sans-serif; -webkit-font-smoothing:antialiased; display:flex; flex-direction:column;
+      padding:env(safe-area-inset-top) 24px max(20px, env(safe-area-inset-bottom)); }
+    a { color:inherit; }
+    button, input { font:inherit; color:inherit; }
+    :focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+    .visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+    .wrap { width:100%; max-width:480px; margin:0 auto; }
+    .brand { display:flex; align-items:center; justify-content:space-between; height:72px; }
+    .brand a { text-decoration:none; }
+    .wheel { display:block; width:38px; height:38px; }
+    .ring { display:none; }
+    .hero { margin-top:28px; }
+    h1 { margin:0; font:inherit; font-size:clamp(40px, 11vw, 56px); line-height:1.02; letter-spacing:-.045em; }
+    .lead { margin:16px 0 0; color:var(--muted); }
+    .seg { display:grid; grid-template-columns:1fr 1fr; margin-top:28px; border-bottom:1px solid var(--line); }
+    .seg[hidden] { display:none; }
+    .seg button { height:56px; border:0; border-bottom:1px solid transparent; margin-bottom:-1px; background:none; color:var(--muted); text-align:left; cursor:pointer; padding:0; }
+    .seg button[aria-selected="true"] { color:var(--ink); border-bottom-color:var(--ink); }
+    form { display:block; margin-top:8px; }
+    form[hidden] { display:none; }
+    .field { display:block; }
+    .field > span { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+    .input { display:block; width:100%; height:56px; padding:0; border:0; border-bottom:1px solid var(--line); border-radius:0; background:none; }
+    .input::placeholder { color:var(--muted); }
+    .input:focus { outline:none; border-bottom-color:var(--ink); }
+    .code { font-size:26px; letter-spacing:.4em; font-variant-numeric:tabular-nums; }
+    .check { display:grid; grid-template-columns:22px 1fr; gap:12px; align-items:start; margin-top:20px; font-size:14px; color:var(--muted); }
+    .check input { width:20px; height:20px; margin:1px 0 0; accent-color:var(--ink); }
+    .btn { display:flex; align-items:center; justify-content:space-between; width:100%; height:56px; margin-top:28px; padding:0 22px; border:0; border-radius:14px; background:var(--ink); color:#fff; cursor:pointer; }
+    .btn::after { content:"↗"; }
+    .btn:disabled { opacity:.4; cursor:default; }
+    .quiet { display:block; border:0; background:none; padding:6px 0; color:var(--muted); font-size:14px; text-decoration:underline; cursor:pointer; }
+    .msg { margin:12px 0 4px; min-height:21px; font-size:14px; }
+    .help { margin:8px 0 0; font-size:14px; color:var(--muted); }
+    .help[hidden] { display:none; }
+    .done { margin-top:28px; }
+    .done[hidden] { display:none; }
+    .done .codebig { font-size:56px; line-height:1.1; letter-spacing:.2em; font-variant-numeric:tabular-nums; }
+    .done p { margin:8px 0; color:var(--muted); }
+    .foot { margin-top:auto; padding-top:40px; font-size:14px; color:var(--muted); }
+    .foot a { margin-right:16px; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="brand"><a href="/">gogo<span>go</span></a><small>Friday Fitness Circle</small></div>
+    <div class="brand"><a href="/" aria-label="gogogo"><svg class="wheel" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><line x1="16.00" y1="9.80" x2="16.00" y2="3.00"/><line x1="17.92" y1="10.10" x2="20.02" y2="3.64"/><line x1="19.64" y1="10.98" x2="23.64" y2="5.48"/><line x1="21.02" y1="12.36" x2="26.52" y2="8.36"/><line x1="21.90" y1="14.08" x2="28.36" y2="11.98"/><line x1="22.20" y1="16.00" x2="29.00" y2="16.00"/><line x1="21.90" y1="17.92" x2="28.36" y2="20.02"/><line x1="21.02" y1="19.64" x2="26.52" y2="23.64"/><line x1="19.64" y1="21.02" x2="23.64" y2="26.52"/><line x1="17.92" y1="21.90" x2="20.02" y2="28.36"/><line x1="16.00" y1="22.20" x2="16.00" y2="29.00"/><line x1="14.08" y1="21.90" x2="11.98" y2="28.36"/><line x1="12.36" y1="21.02" x2="8.36" y2="26.52"/><line x1="10.98" y1="19.64" x2="5.48" y2="23.64"/><line x1="10.10" y1="17.92" x2="3.64" y2="20.02"/><line x1="9.80" y1="16.00" x2="3.00" y2="16.00"/><line x1="10.10" y1="14.08" x2="3.64" y2="11.98"/><line x1="10.98" y1="12.36" x2="5.48" y2="8.36"/><line x1="12.36" y1="10.98" x2="8.36" y2="5.48"/><line x1="14.08" y1="10.10" x2="11.98" y2="3.64"/></svg></a><a href="/konzept/">Konzept ansehen ↗</a></div>
 
     <section class="hero" aria-label="gogogo">
       <div class="ring">
@@ -128,7 +83,7 @@
 
     <form id="login-form" novalidate>
       <label class="field"><span>Vorname</span>
-        <input class="input" id="login-name" name="given-name" type="text" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" required />
+        <input class="input" id="login-name" placeholder="Vorname" name="given-name" type="text" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" required />
       </label>
       <label class="field"><span>Code</span>
         <input class="input code" id="login-code" name="one-time-code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" enterkeyhint="go" placeholder="0000" required />
@@ -142,10 +97,10 @@
 
     <form id="new-form" novalidate hidden>
       <label class="field"><span>Vorname</span>
-        <input class="input" id="new-first" type="text" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" required />
+        <input class="input" id="new-first" placeholder="Vorname" type="text" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" required />
       </label>
       <label class="field"><span>E-Mail</span>
-        <input class="input" id="new-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="name@beispiel.de" required />
+        <input class="input" id="new-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="E-Mail" required />
       </label>
       <label class="check" id="new-privacy-row"><input type="checkbox" id="new-privacy" required />
         <span>Ich habe die <a href="/datenschutz/" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen und bin einverstanden, dass meine Angaben für die App gespeichert werden.</span>
@@ -154,7 +109,7 @@
       <p class="msg" id="new-msg" role="status" aria-live="polite"></p>
     </form>
     <form id="otp-form" novalidate hidden>
-      <p class="lead" id="otp-lead" style="text-align:center"></p>
+      <p class="lead" id="otp-lead" ></p>
       <label class="field"><span>Code aus der E-Mail</span>
         <input class="input code" id="otp-code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="one-time-code" enterkeyhint="go" placeholder="000000" required />
       </label>
@@ -172,7 +127,7 @@
   </div>
 
   <footer class="foot">
-    <a href="/impressum/">Impressum</a>·<a href="/datenschutz/">Datenschutz</a>·<a href="/kontakt/">Kontakt</a>
+    <a href="/impressum/">Impressum</a><a href="/datenschutz/">Datenschutz</a><a href="/kontakt/">Kontakt</a>
   </footer>
 
   <script>

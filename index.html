@@ -50,6 +50,7 @@
     .code { font-size:26px; letter-spacing:.4em; font-variant-numeric:tabular-nums; }
     form .btn { margin-top:28px; }
     .msg { min-height:21px; margin:12px 0 0; font-size:14px; color:var(--ink); }
+    .btn.line { background:none; color:var(--ink); border:1px solid var(--ink); margin-top:12px; }
     .quiet { background:none; border:0; padding:0; font:inherit; font-size:14px; color:var(--mute); text-decoration:underline; cursor:pointer; }
     .small a { text-decoration:underline; }
     #f2, #done { display:none; }
@@ -87,6 +88,8 @@
         <p class="small">Wir kontaktieren Dich nur zu gogogo. <a href="/datenschutz/">Datenschutz</a></p>
       </form>
 
+      <a class="btn line" id="has" href="/login/">Du hast bereits einen Zugang? <span aria-hidden="true">↗</span></a>
+
       <form id="f2" novalidate>
         <input class="in code" type="text" id="c" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="one-time-code" placeholder="000000" aria-label="Zugangscode" />
         <button class="btn" type="submit" id="go2" disabled>Los geht's <span aria-hidden="true">↗</span></button>
@@ -97,7 +100,7 @@
   </main>
 
   <footer>
-    <div class="wrap small"><a href="/login/">Login</a><a href="/impressum/">Impressum</a><a href="/datenschutz/">Datenschutz</a><a href="/kontakt/">Kontakt</a></div>
+    <div class="wrap small"><a href="/impressum/">Impressum</a><a href="/datenschutz/">Datenschutz</a><a href="/kontakt/">Kontakt</a></div>
   </footer>
 
   <script>
@@ -147,6 +150,7 @@
       } catch (err2) { msg.textContent = "Hat nicht geklappt. Versuch es bitte noch einmal."; go.disabled = false; return; }
       me = { first: first, email: email };
       $("f").style.display = "none";
+      $("has").style.display = "none";
       if (sent) {
         document.querySelector("main h2").textContent = "Schau in Deine E-Mails.";
         $("lead").textContent = "Dein Code ist unterwegs an " + email + ".";
