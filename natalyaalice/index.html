@@ -9241,7 +9241,7 @@
   <script src="/natalyaalice/go-zirkel-setup.js?v=gz-5"></script>
   <script src="/natalyaalice/ausdauer-timer.js?v=gtm-4"></script>
   <script src="/natalyaalice/share-card.js?v=sc-1"></script>
-  <script src="/natalyaalice/heute-v3.js?v=feed-253"></script>
+  <script src="/natalyaalice/heute-v3.js?v=feed-254"></script>
   <script src="/natalyaalice/go-chat.js?v=gch-7"></script>
   <script src="/natalyaalice/place-picker.js?v=pp-4"></script>
   <script src="/natalyaalice/woche-reels.js?v=woche-138"></script>
@@ -25294,6 +25294,10 @@
         if (!ev) return null;
         if (ev.course_session_id) {
           return rest("course_sessions?id=eq." + encodeURIComponent(ev.course_session_id) + "&select=id,title,category,blocks");
+        }
+        /* Alternative aus dem Katalog (go-alternativen-workout.sql): Übungen stehen an der Alternative */
+        if (ev.alternative_id) {
+          return rest("go_alternatives?id=eq." + encodeURIComponent(ev.alternative_id) + "&select=id,title,category,blocks");
         }
         if (ev.course_id) return sessionsOf(ev.course_id);
         if (ev.title) {
