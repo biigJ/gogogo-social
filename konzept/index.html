@@ -3,141 +3,55 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Das Konzept · gogogo</title>
-  <meta name="description" content="Ein Plan für jedes Level, echte Menschen, Zirkeltraining mit Leaderboard. So funktioniert gogogo." />
+  <title>Konzept · gogogo</title>
+  <meta name="description" content="Ein Plan für jedes Level, echte Menschen, Zirkeltraining mit Leaderboard." />
   <link rel="canonical" href="https://www.gogogo.social/konzept/" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <meta name="theme-color" content="#0b0b0b" />
   <link rel="stylesheet" href="/natalyaalice/fonts/fonts.css" />
   <style>
-    :root { --ink:#111; --mute:#6b6b6b; --line:#e6e6e6; --red:#C7413B; --soft:#f5f4f2; }
+    :root { --ink:#111; --mute:#707070; --line:#e2e2e2; }
     * { box-sizing:border-box; }
-    html { scroll-behavior:smooth; }
-    body { margin:0; background:#fff; color:var(--ink); font-family:"Inter", system-ui, sans-serif; font-size:17px; line-height:1.5; -webkit-font-smoothing:antialiased; }
-    a { color:inherit; }
-    .wrap { max-width:1080px; margin:0 auto; padding:0 24px; }
-    .kick { font-family:ui-monospace, "SF Mono", Menlo, monospace; font-size:12px; letter-spacing:.22em; text-transform:uppercase; color:var(--mute); margin:0 0 18px; }
-    h1, h2, h3 { font-family:"Inter Tight", "Inter", sans-serif; font-weight:600; letter-spacing:-.04em; line-height:1; margin:0; }
-    .acc { display:block; font-family:"Newsreader", Georgia, serif; font-style:italic; font-weight:400; letter-spacing:-.025em; line-height:1.04; color:var(--red); }
-    .pill { display:inline-flex; align-items:center; gap:10px; min-height:48px; padding:0 20px; border-radius:999px; text-decoration:none; font-family:ui-monospace, Menlo, monospace; font-size:12px; letter-spacing:.2em; text-transform:uppercase; }
-    .logo { font-family:"Space Grotesk", sans-serif; font-weight:700; font-size:24px; letter-spacing:-.04em; text-decoration:none; }
+    body { margin:0; background:#fff; color:var(--ink); font:500 17px/1.5 "Inter", system-ui, sans-serif; -webkit-font-smoothing:antialiased; }
+    a { color:inherit; text-decoration:none; }
+    h1, h2 { font:inherit; font-size:clamp(40px, 9vw, 84px); line-height:1.02; letter-spacing:-.045em; margin:0; }
+    em { display:block; font:italic 400 1.04em/1.02 "Newsreader", Georgia, serif; letter-spacing:-.03em; }
+    .wrap { max-width:720px; margin:0 auto; padding:0 24px; }
+    .small { font-size:14px; color:var(--mute); }
+    .nav { display:flex; align-items:center; justify-content:space-between; height:72px; padding:0 24px; }
+    .wheel { display:block; width:38px; height:38px; }
+    .btn { display:flex; align-items:center; justify-content:space-between; width:100%; height:56px; padding:0 22px; border-radius:14px; border:0; background:var(--ink); color:#fff; font:inherit; cursor:pointer; }
+    .btn[disabled] { opacity:.4; }
 
-    body { background:#0b0b0b; color:#f5f3ee; }
-    .kick { color:rgba(255,255,255,.72); }
-    .acc { color:#a9b8ff; }
-    .bgs { position:fixed; inset:0; z-index:0; }
-    .bg { position:absolute; inset:0; background:#111 center/cover no-repeat; opacity:0; transition:opacity .8s ease; }
-    .bg.on { opacity:1; }
-    .bgs::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,.6), rgba(0,0,0,.58) 45%, rgba(0,0,0,.8)); }
-    .nav { position:fixed; z-index:5; inset:0 0 auto 0; display:flex; justify-content:space-between; align-items:center; padding:calc(16px + env(safe-area-inset-top)) 18px 0; pointer-events:none; }
-    .nav a { pointer-events:auto; }
-    .glass { background:rgba(20,20,20,.55); border:1px solid rgba(255,255,255,.22); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); color:#fff; }
-    .nav .logo { padding:8px 22px; border-radius:999px; }
+    body { background:#0b0b0b; color:#fff; }
+    .small { color:rgba(255,255,255,.7); }
+    .bg { position:fixed; inset:0; width:100%; height:100%; object-fit:cover; z-index:0; }
+    .veil { position:fixed; inset:0; z-index:0; background:rgba(0,0,0,.62); }
+    .nav { position:fixed; inset:env(safe-area-inset-top) 0 auto 0; z-index:2; }
     main { position:relative; z-index:1; }
-    .sc { min-height:100svh; display:flex; align-items:center; padding:120px 0 80px; }
-    .sc h2, .intro h1 { font-size:clamp(46px, 10vw, 104px); max-width:10em; }
-    .txt, .lead { font-size:clamp(18px, 2.4vw, 22px); color:rgba(255,255,255,.86); max-width:30em; margin:32px 0 0; line-height:1.55; }
-    .intro { min-height:100svh; display:flex; flex-direction:column; justify-content:flex-end; padding:0 0 calc(48px + env(safe-area-inset-bottom)); }
-    .hint { display:flex; align-items:center; gap:18px; margin-top:56px; font-family:ui-monospace, Menlo, monospace; font-size:12px; letter-spacing:.24em; text-transform:uppercase; color:rgba(255,255,255,.6); }
-    .hint::before { content:""; width:72px; height:1px; background:rgba(255,255,255,.6); }
-    .end { min-height:100svh; display:flex; align-items:center; }
-    .end .btn { display:inline-flex; align-items:center; justify-content:space-between; gap:32px; min-height:58px; padding:0 26px; margin-top:40px; border-radius:14px; background:#fff; color:#111; text-decoration:none; font-weight:600; }
-    .dots { position:fixed; z-index:5; right:18px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; gap:10px; }
-    .dots i { width:6px; height:6px; border-radius:50%; background:rgba(255,255,255,.35); transition:background .3s, transform .3s; }
-    .dots i.on { background:#fff; transform:scale(1.4); }
-    footer { position:relative; z-index:1; padding:30px 0 calc(30px + env(safe-area-inset-bottom)); font-size:14px; color:rgba(255,255,255,.55); }
-    footer .wrap { display:flex; gap:18px; flex-wrap:wrap; justify-content:space-between; }
-    footer a { text-decoration:none; }
-    @media (prefers-reduced-motion:reduce) { .bg { transition:none; } html { scroll-behavior:auto; } }
+    section { min-height:100svh; display:flex; align-items:center; padding:96px 0; }
+    h2, h1 { margin-top:14px; }
+    section p { margin:24px 0 0; max-width:26em; color:rgba(255,255,255,.85); }
+    .btn { background:#fff; color:var(--ink); max-width:340px; margin-top:32px; }
+    @media (prefers-reduced-motion:reduce) { .bg { display:none; } body { background:#0b0b0b url('/assets/gogogo/hero-poster-1600.webp') center/cover fixed; } }
   </style>
 </head>
 <body>
-  <div class="bgs" aria-hidden="true">
-      <div class="bg on" style="background-image:url('/assets/gogogo/hero-poster-1600.webp')"></div>
-      <div class="bg" style="background-image:url('/assets/gogogo/JumpRope-1600.webp')"></div>
-      <div class="bg" style="background-image:url('/assets/gogogo/fridaycycletraining-1600.webp')"></div>
-      <div class="bg" style="background-image:url('/assets/gogogo/SledHoodie-1600.webp')"></div>
-      <div class="bg" style="background-image:url('/assets/gogogo/tandem-1600.webp')"></div>
-      <div class="bg" style="background-image:url('/assets/gogogo/personaltraining-1600.webp')"></div>
-  </div>
+  <video class="bg" autoplay muted loop playsinline preload="auto" poster="/assets/gogogo/hero-poster-1600.webp" aria-hidden="true"><source src="/assets/gogogo/hero.mp4" type="video/mp4" /></video>
+  <div class="veil" aria-hidden="true"></div>
   <header class="nav">
-    <a class="logo glass" href="/">gogogo</a>
-    <a class="pill glass" href="/#dabei">Zur Anmeldung <span aria-hidden="true">↗</span></a>
+    <a href="/" aria-label="gogogo"><svg class="wheel" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><line x1="16.00" y1="9.80" x2="16.00" y2="3.00"/><line x1="17.92" y1="10.10" x2="20.02" y2="3.64"/><line x1="19.64" y1="10.98" x2="23.64" y2="5.48"/><line x1="21.02" y1="12.36" x2="26.52" y2="8.36"/><line x1="21.90" y1="14.08" x2="28.36" y2="11.98"/><line x1="22.20" y1="16.00" x2="29.00" y2="16.00"/><line x1="21.90" y1="17.92" x2="28.36" y2="20.02"/><line x1="21.02" y1="19.64" x2="26.52" y2="23.64"/><line x1="19.64" y1="21.02" x2="23.64" y2="26.52"/><line x1="17.92" y1="21.90" x2="20.02" y2="28.36"/><line x1="16.00" y1="22.20" x2="16.00" y2="29.00"/><line x1="14.08" y1="21.90" x2="11.98" y2="28.36"/><line x1="12.36" y1="21.02" x2="8.36" y2="26.52"/><line x1="10.98" y1="19.64" x2="5.48" y2="23.64"/><line x1="10.10" y1="17.92" x2="3.64" y2="20.02"/><line x1="9.80" y1="16.00" x2="3.00" y2="16.00"/><line x1="10.10" y1="14.08" x2="3.64" y2="11.98"/><line x1="10.98" y1="12.36" x2="5.48" y2="8.36"/><line x1="12.36" y1="10.98" x2="8.36" y2="5.48"/><line x1="14.08" y1="10.10" x2="11.98" y2="3.64"/></svg></a>
+    <a href="/#dabei">Eintragen ↗</a>
   </header>
-  <div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-
   <main>
-    <section class="sc intro" data-i="0">
-      <div class="wrap">
-        <p class="kick">Warum gogogo</p>
-        <h1>Dein Kalender ist voll. <span class="acc">Dein Training trotzdem fest.</span></h1>
-        <p class="lead">gogogo ist die Trainingsgemeinschaft für Menschen mit vollem Alltag. Ein Plan, der passt, und Leute, die mitziehen. Wie früher im Verein, nur passend zu Deinem Leben heute.</p>
-        <p class="hint">Scroll</p>
-      </div>
-    </section>
-    <section class="sc" data-i="1">
-      <div class="wrap">
-        <p class="kick">01 · Plan</p>
-        <h2>Du hast keine Zeit für Sport. <span class="acc">Dein Plan schon.</span></h2>
-        <p class="txt">Ob Wiedereinstieg, Neuanfang oder schon dabei: ein professioneller Plan für Dein Level, der keinen Tag auslässt. Er fühlt sich nicht nach Pflicht an und macht Dich in wenigen Monaten zum Hybrid Athleten, auch wenn Dein Alltag Dich sonst überrollt.</p>
-      </div>
-    </section>
-    <section class="sc" data-i="2">
-      <div class="wrap">
-        <p class="kick">02 · Menschen</p>
-        <h2>Allein hört man auf. <span class="acc">Zusammen bleibt man dran.</span></h2>
-        <p class="txt">Keine Anonymität. Bring Deine Freunde mit oder triff die Leute, die schon vor Ort trainieren.</p>
-      </div>
-    </section>
-    <section class="sc" data-i="3">
-      <div class="wrap">
-        <p class="kick">03 · Zirkel</p>
-        <h2>Einmal die Woche alles geben. <span class="acc">Ohne Schiedsrichter.</span></h2>
-        <p class="txt">Im Zirkeltraining zeigt Dir das Leaderboard, wie Du Dich von Woche zu Woche steigerst. Für Dich allein oder im Vergleich mit anderen, ohne Leistungsdruck: Es zählen nur Du und Deine Leute vor Ort. Geht auch online, von überall.</p>
-      </div>
-    </section>
-    <section class="sc" data-i="4">
-      <div class="wrap">
-        <p class="kick">04 · Zusage</p>
-        <h2>Ausreden sind leise. <span class="acc">Zusagen sind sichtbar.</span></h2>
-        <p class="txt">Ein Wink, und Ihr seid verabredet. Freunde und Coach sehen, wann Du trainierst. Spontan absagen geht mit einem Tipp, nur eben nicht unbemerkt.</p>
-      </div>
-    </section>
-    <section class="sc" data-i="5">
-      <div class="wrap">
-        <p class="kick">05 · Coach</p>
-        <h2>Kein Algorithmus. <span class="acc">Ein Coach, der Dich kennt.</span></h2>
-        <p class="txt">Hinter jedem Plan steht ein echter Coach. Er passt Deine Woche an, wenn das Leben dazwischenkommt, und ist da, wenn Du ihn brauchst.</p>
-      </div>
-    </section>
-    <section class="sc end" data-i="5">
-      <div class="wrap">
-        <p class="kick">Berlin · Kleiner Kreis</p>
-        <h2>Erst die richtigen Leute. <span class="acc">Dann das richtige Training.</span></h2>
-        <a class="btn" href="/#dabei">Jetzt eintragen <span aria-hidden="true">→</span></a>
-      </div>
-    </section>
+    <section><div class="wrap"><span class="small">Konzept</span><h1>Dein Kalender ist voll. <em>Dein Training steht trotzdem.</em></h1></div></section>
+    <section><div class="wrap"><span class="small">01</span><h2>Du hast keine Zeit für Sport. <em>Dein Plan schon.</em></h2><p>Ein Plan für jedes Level, der keinen Tag auslässt. In wenigen Monaten Hybrid Athlet, trotz vollem Alltag.</p></div></section>
+    <section><div class="wrap"><span class="small">02</span><h2>Allein hört man auf. <em>Zusammen bleibt man dran.</em></h2><p>Bring Deine Freunde mit oder triff die Leute vor Ort.</p></div></section>
+    <section><div class="wrap"><span class="small">03</span><h2>Einmal die Woche alles geben. <em>Ohne Schiedsrichter.</em></h2><p>Zirkeltraining mit Leaderboard. Für Dich oder im Vergleich, vor Ort oder online.</p></div></section>
+    <section><div class="wrap"><span class="small">04</span><h2>Ausreden sind leise. <em>Zusagen sind sichtbar.</em></h2><p>Ein Wink, und Ihr seid verabredet.</p></div></section>
+    <section><div class="wrap"><span class="small">05</span><h2>Kein Algorithmus. <em>Ein Coach, der Dich kennt.</em></h2><p>Er passt Deine Woche an, wenn das Leben dazwischenkommt.</p></div></section>
+    <section><div class="wrap"><h2>Erst die Leute. <em>Dann das Training.</em></h2><a class="btn" href="/#dabei">Eintragen <span aria-hidden="true">↗</span></a></div></section>
   </main>
-  <footer>
-    <div class="wrap"><span>gogogo · Berlin</span><span><a href="/impressum/">Impressum</a> · <a href="/datenschutz/">Datenschutz</a></span></div>
-  </footer>
-  <script>
-  (function () {
-    var bgs = document.querySelectorAll(".bg"), dots = document.querySelectorAll(".dots i"), cur = 0;
-    function show(i) {
-      if (i === cur || !bgs[i]) return;
-      bgs[cur].classList.remove("on"); bgs[i].classList.add("on");
-      if (dots[cur]) dots[cur].classList.remove("on"); if (dots[i]) dots[i].classList.add("on");
-      cur = i;
-    }
-    if (dots[0]) dots[0].classList.add("on");
-    if (!("IntersectionObserver" in window)) return;
-    var io = new IntersectionObserver(function (es) {
-      es.forEach(function (e) { if (e.isIntersecting) { var i = +e.target.getAttribute("data-i"); show(Math.min(i, bgs.length - 1)); } });
-    }, { rootMargin: "-45% 0px -45% 0px" });
-    document.querySelectorAll("[data-i]").forEach(function (s) { io.observe(s); });
-  })();
-  </script>
 </body>
 </html>
