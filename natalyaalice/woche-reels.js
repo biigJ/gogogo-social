@@ -2574,7 +2574,7 @@
     });
   }
 
-  function openPlanPicker() {
+  function openPlanPicker(afterDone) {
     if (!global.GoPlanPicker) return;
     global.GoPlanPicker.open({
       host: { rest: rest, me: me, toast: function (m) { if (host.toast) host.toast(m); } },
@@ -2584,6 +2584,7 @@
         if (global.GoTama) global.GoTama.invalidate();
         refresh();
         notifyAktuell();
+        if (typeof afterDone === "function") afterDone();
       }
     });
   }
@@ -7369,7 +7370,7 @@
     refreshKeepDay: refreshKeepDay,
     shareToCircle: function (id, gid) { return shareToCircle(id, gid); },
     openZirkelRecurring: function () { openZirkelRecurring(); },
-    openPlanPicker: function () { openPlanPicker(); },
+    openPlanPicker: function (afterDone) { openPlanPicker(afterDone); },
     install: install,
     show: show,
     hide: hide,

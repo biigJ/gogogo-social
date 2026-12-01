@@ -165,7 +165,7 @@
   var PLAN_SEL = "id,title,level,description,image_url,is_active,private_for,course_sessions!course_sessions_course_id_fkey(session_no,block_no,is_travel,category,title,unit_course_id)";
   function load() {
     var sel = PLAN_SEL;
-    var extra = ",is_public,goals,preview_url,equipment";
+    var extra = ",is_public,goals,preview_url,equipment,restrictions";
     var q = "courses?is_active=eq.true&private_for=is.null&order=title.asc,level.asc&limit=300&select=";
     return st.host.rest(q + sel + extra)
       .then(function (rows) { st.newCols = true; return rows; })
@@ -389,9 +389,13 @@
     st.step = "list";
     st.title.textContent = "Wochenpläne";
     var list = (st.plans || []).slice();
+    /* Einschränkung aus „Kurz zu Dir“: passende Pläne bleiben, auch wenn das Ziel ein anderes ist */
+    var R = global.GoPlanRules, P = st.mode === "self" ? st.prefs : null;
+    var lims = (P && P.limits) || [];
     if (st.goals.length) {
       list = list.filter(function (c) {
-        return (c.goals || []).some(function (g) { return st.goals.indexOf(g) !== -1; });
+        return (c.goals || []).some(function (g) { return st.goals.indexOf(g) !== -1; }) ||
+          (lims.length && R && R.limitHit && R.limitHit(c, lims));
       });
     }
     if (st.place) list = list.filter(function (c) { return placeOk(c, st.place); });
@@ -399,7 +403,8 @@
     var want = global.GoPlanRules && st.prefs ? GoPlanRules.kraftWant(st.prefs) : null;
     function kn(c) { return days(c).filter(function (s) { return (s.category || "kraft") === "kraft"; }).length; }
     list.sort(function (a, b) {
-      return (want == null ? 0 : Math.abs(kn(a) - want) - Math.abs(kn(b) - want)) ||
+      return (R && R.fit && P ? R.fit(a, P) - R.fit(b, P) : 0) ||
+        (want == null ? 0 : Math.abs(kn(a) - want) - Math.abs(kn(b) - want)) ||
         (a.level || 9) - (b.level || 9) || String(a.title).localeCompare(String(b.title), "de");
     });
     var lead = st.mode === "coach"
