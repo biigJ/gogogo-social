@@ -6438,12 +6438,23 @@
     var d = new Date(ev.starts_at);
     d.setDate(d.getDate() + 1);
     var toIso = d.toLocaleDateString("en-CA", { timeZone: "Europe/Berlin" });
-    return GoDialog.confirm((ev.title || "Training") + " auf " + dayShortDe(toIso) + " verschieben?", {
-      body: "Bisher " + dayShortDe(evDayIso(ev)) + (hasTime(ev) ? ", " + timeLabel(ev.starts_at) + " Uhr" : "") + ".",
-      ok: "Verschieben", cancel: "Abbrechen"
-    }).then(function (yes) {
-      if (!yes) return;
-      return moveToTomorrowNow(ev, d);
+    /* Verschieben mit Uhrzeit: Rad (30 Min) mit der bisherigen Zeit vorausgewählt; „Verschieben“ ist die Bestätigung */
+    var cur = hasTime(ev) ? timeLabel(ev.starts_at).replace(/^0/, "") : "18:00";
+    var times = [];
+    for (var h = 6; h <= 22; h++) { times.push(h + ":00"); times.push(h + ":30"); }
+    if (times.indexOf(cur) < 0) { times.push(cur); times.sort(function (x, y) { var a1 = x.split(":"), b1 = y.split(":"); return (a1[0] * 60 + +a1[1]) - (b1[0] * 60 + +b1[1]); }); }
+    return GoDialog.time((ev.title || "Training") + " auf " + dayShortDe(toIso) + " verschieben?", {
+      sub: "Bisher " + dayShortDe(evDayIso(ev)) + (hasTime(ev) ? ", " + timeLabel(ev.starts_at) + " Uhr" : "") + ". Neue Uhrzeit:",
+      times: times, initial: cur, ok: "Verschieben", cancel: "Abbrechen"
+    }).then(function (t) {
+      if (!t) return;
+      var hm = String(t).split(":");
+      var hh = (hm[0].length === 1 ? "0" : "") + hm[0];
+      var off = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", timeZoneName: "longOffset" }).format(new Date(toIso + "T12:00:00Z")).match(/GMT([+-]\d{2}):?(\d{2})?/);
+      var nd = new Date(toIso + "T" + hh + ":" + hm[1] + ":00" + (off ? off[1] + ":" + (off[2] || "00") : "+01:00"));
+      /* 12:00 UTC heißt in der App „ohne Uhrzeit“: gewählte 13:00 (Winter) eine Sekunde später speichern */
+      if (!isNaN(nd.getTime()) && nd.getUTCHours() === 12 && nd.getUTCMinutes() === 0) nd = new Date(nd.getTime() + 1000);
+      return moveToTomorrowNow(ev, isNaN(nd.getTime()) ? d : nd);
     });
   }
   function moveToTomorrowNow(ev, d) {
@@ -6454,7 +6465,8 @@
       try { if (global.WocheReels && WocheReels.refresh) WocheReels.refresh(); } catch (e2) {}
       Promise.resolve().then(refresh).catch(function () {});
       var wasToday = evDayIso(ev) === todayIso();
-      return GoDialog.alert(wasToday ? "Verschoben auf morgen." : "Verschoben auf " + dayShortDe(d.toLocaleDateString("en-CA", { timeZone: "Europe/Berlin" })) + ".");
+      var at = hasTime({ starts_at: d.toISOString() }) ? ", " + timeLabel(d.toISOString()) + " Uhr." : ".";
+      return GoDialog.alert(wasToday ? "Verschoben auf morgen" + at : "Verschoben auf " + dayShortDe(d.toLocaleDateString("en-CA", { timeZone: "Europe/Berlin" })) + at);
     }, function () {
       if (host.toast) host.toast("Verschieben ging nicht.");
     });
