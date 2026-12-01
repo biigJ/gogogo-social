@@ -105,9 +105,9 @@
         "&workout_date=gte." + days[0] + "&workout_date=lte." + days[6] + "&select=id,status,event_id,workout_label,workout_date,events(id,title,starts_at,location,status)&limit=60")
         .catch(function () { return []; }));
       jobs.push(host.rest("go_coach_group_open?account_id=eq." + encodeURIComponent(me()) + "&select=is_open,coach_id").catch(function () { return []; }));
-      /* Termine aus dem Kalender des Coaches (nicht privat; was ich sehen darf, entscheidet RLS) */
-      jobs.push(host.rest("events?user_id=eq." + coach + "&status=eq.geplant&visibility=neq.privat&coach_group=not.is.true&starts_at=gte." + encodeURIComponent(from) +
-        "&starts_at=lt." + encodeURIComponent(to) + "&select=id,title,starts_at,location,item_type&order=starts_at.asc&limit=60").catch(function () { return []; }));
+      /* Eigene Trainings des Coaches erscheinen hier nicht: Coachees sehen nur, was der Coach unter Coaching freigibt
+         (Gruppen-Events mit „+“ und Einladungen). Platzhalter hält die Reihenfolge der Ergebnisse. */
+      jobs.push(Promise.resolve([]));
       /* meine Events, zu denen ich meinen Coach eingeladen habe */
       jobs.push(host.rest("go_workout_invites?from_id=eq." + encodeURIComponent(me()) + "&to_id=eq." + coach + "&event_id=not.is.null&status=in.(pending,accepted,maybe)" +
         "&workout_date=gte." + days[0] + "&workout_date=lte." + days[6] + "&select=id,status,from_id,to_id,event_id,events(id,title,starts_at,location,status)&limit=60").catch(function () { return []; }));
