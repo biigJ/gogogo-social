@@ -9229,7 +9229,7 @@
   <script src="/natalyaalice/orte.js?v=gor-2"></script>
   <script src="/natalyaalice/alternatives.js?v=alt-1"></script>
   <script src="/natalyaalice/coach-portal.js?v=cp-13"></script>
-  <script src="/natalyaalice/admin-inbox.js?v=ga-67-kpi"></script>
+  <script src="/natalyaalice/admin-inbox.js?v=ga-68-kpi"></script>
   <script src="/natalyaalice/coach-reviews.js?v=gcr-7"></script>
   <script src="/natalyaalice/coach-browse.js?v=gcb-4"></script>
   <script src="/natalyaalice/inspiration.js?v=gin-15"></script>
@@ -18997,7 +18997,7 @@
           adminBtn.className = "team-slide__cta is-solid";
           adminBtn.id = "profil-admin";
           adminBtn.textContent = "Admin";
-          adminBtn.addEventListener("click", function () { GoAdmin.open(adminHost); });
+          adminBtn.addEventListener("click", function () { GoAdmin.open(adminHost); }); window.__goAdminHost = adminHost;
           meSlide.appendChild(adminBtn);
           paintAdminBadge();
           /* Zurück aus dem Editor (?admin=1): wieder auf Admin-Ebene, nicht in die App */
@@ -28510,6 +28510,18 @@
                   });
                 }).catch(function () { return []; });
               }
+              /* Admin: neue Anmeldungen von der Startseite (go-warteliste.sql) */
+              function loadWaitlistNew() {
+                if (!sessionAccount || !sessionAccount.is_admin) return Promise.resolve([]);
+                var IN = { buddy: "Sport mit anderen", plan: "Plan", zirkel: "Zirkel" };
+                return rest("go_waitlist?status=eq.neu&select=id,name,interests,created_at&order=created_at.desc&limit=20").then(function (rows) {
+                  return (rows || []).map(function (x) {
+                    var what = (x.interests || []).map(function (k) { return IN[k] || k; }).join(", ");
+                    return { kind: "waitlist", created_at: x.created_at, label: "Neu auf gogogo.social: " + String(x.name || "Jemand").split(" ")[0] + (what ? " (" + what + ")" : ""),
+                      open: function () { if (window.GoAdmin && window.__goAdminHost) GoAdmin.open(window.__goAdminHost, "waitlist"); } };
+                  });
+                }).catch(function () { return []; });
+              }
               /* Coach: offene PT-Buchungen (go-pt-kalender.sql) */
               function loadPtRequests() {
                 if (!sessionAccount || !sessionAccount.id) return Promise.resolve([]);
@@ -28536,7 +28548,7 @@
               return Promise.all([loadGroupInvites(), loadGroupJoinRequests(), loadStampLinkRequests(), loadGroupNews(), loadCircleNews().catch(function () { return []; }),
                 loadFriendRequests().then(function () { return friendReqs.incoming || []; }).catch(function () { return []; }),
                 loadCoachRequests().then(function () { return coachReqs.incoming || []; }).catch(function () { return []; }),
-                loadPtRequests(), loadInspirationSubmissions()]).then(function (r) {
+                loadPtRequests(), loadInspirationSubmissions(), loadWaitlistNew()]).then(function (r) {
                 return (r[0] || []).map(function (gi) {
                   return { kind: "group", created_at: gi.created_at, label: String(gi.owner_name || "Jemand").split(" ")[0] + " lädt Dich in die Gruppe " + (gi.name || "") + " ein", open: function () { openGroupInvite(gi); } };
                 }).concat((r[1] || []).map(function (gr) {
@@ -28553,7 +28565,7 @@
                   return { kind: "coachee", created_at: cr.created_at, label: String(((cr.person || {}).name) || "Jemand").split(" ")[0] + " möchte Dich als Coach", photo: (cr.person || {}).photo_url || "", open: function () { askCoachRequest(cr); } };
                 })).concat((r[7] || []).map(function (pt) {
                   return { kind: "pt", created_at: pt.created_at, label: pt.label, photo: pt.photo || "", open: function () { openPtCal({ mode: "coach", coachId: sessionAccount.id, day: pt.day }); } };
-                })).concat(r[8] || []);
+                })).concat(r[8] || []).concat(r[9] || []);
               });
             },
             clearInvitesForDay: clearInvitesForDay,
