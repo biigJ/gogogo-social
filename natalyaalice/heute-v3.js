@@ -5978,7 +5978,9 @@
         var alt = res.items.filter(function (a) { return String(a.id) === id; })[0];
         if (!alt) return;
         var kind = alt.category || "alternative";
-        var payload = { category: kind, course_id: null, title: alt.title, visibility: "team", alternative_id: alt.id };
+        /* Katalog-Alternativen haben keinen Kurs: in der DB immer Kategorie „alternative“ (events_course_or_alternative_chk).
+           kind (kraft/ausdauer) steuert nur den Ablauf im Dialog. */
+        var payload = { category: "alternative", course_id: null, title: alt.title, visibility: "team", alternative_id: alt.id };
         return planAlternative(kind, { id: null, title: alt.title, quick: true }, payload, replace);
       });
     }).catch(function () { pickAltUnit(replace); });
