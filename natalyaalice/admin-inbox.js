@@ -389,6 +389,51 @@
           "</div></div></div>";
       }).join("") : '<p class="cp-hint">Noch keine Beiträge.</p>');
   }
+  /* Warteliste: Anmeldungen von der Startseite gogogo.social (go_waitlist) */
+  var WL_INT = { buddy: "Sport mit anderen", plan: "Plan für den Alltag", zirkel: "Zirkeltraining" };
+  var WL_ST = { neu: "Neu", kontaktiert: "Kontaktiert", eingeladen: "Eingeladen" };
+  function loadWaitlist() {
+    st.wl = "loading";
+    return host.rest("go_waitlist?select=*&order=created_at.desc&limit=500")
+      .then(function (rows) { if (st) { st.wl = rows || []; paint(); } })
+      .catch(function () { if (st) { st.wl = []; paint(); } });
+  }
+  function paintWaitlist() {
+    if (!st.wl) { loadWaitlist(); return '<p class="cp-hint">Lädt …</p>'; }
+    if (st.wl === "loading") return '<p class="cp-hint">Lädt …</p>';
+    if (!st.wl.length) return '<p class="cp-hint">Noch keine Anmeldungen. Eintragen geht auf gogogo.social unter „Dabei sein“. Mit ?ref=Name im Link ist die Empfehlung vorausgefüllt.</p>';
+    var cnt = { buddy: 0, plan: 0, zirkel: 0 };
+    st.wl.forEach(function (r) { (r.interests || []).forEach(function (k) { if (cnt[k] != null) cnt[k]++; }); });
+    return '<p class="cp-hint">' + st.wl.length + " Anmeldungen · A Sport mit anderen " + cnt.buddy + " · B Plan " + cnt.plan + " · C Zirkel " + cnt.zirkel + "</p>" +
+      st.wl.map(function (r) {
+        var c = String(r.contact || ""), mail = c.indexOf("@") > 0;
+        var digits = c.replace(/[^\d+]/g, "").replace(/^00/, "+").replace(/^0/, "+49");
+        var link = mail ? "mailto:" + c : "https://wa.me/" + digits.replace(/^\+/, "");
+        var b = function (st2, label) { return '<button type="button" class="ga-act' + (r.status === st2 ? " is-on" : "") + '" data-ga-wl="' + esc(r.id) + '|' + st2 + '">' + label + "</button>"; };
+        return '<div class="ga-item" style="align-items:flex-start"><div class="ga-copy">' +
+          "<p><b>" + esc(r.name) + "</b>" + (r.status === "neu" ? ' <span class="ga-new">neu</span>' : "") + "</p>" +
+          '<span class="ga-when">' + (r.interests || []).map(function (k) { return esc(WL_INT[k] || k); }).join(" · ") + "</span>" +
+          '<span class="ga-when"><a href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(c) + "</a>" +
+          (r.referred_by ? " · empfohlen von " + esc(r.referred_by) : "") + " · " + esc(when(r.created_at)) +
+          (r.source && r.source !== "start" ? " · " + esc(r.source) : "") + "</span></div>" +
+          '<div class="ga-acts">' + b("kontaktiert", "Kontaktiert") + b("eingeladen", "Eingeladen") + "</div></div>";
+      }).join("");
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target && e.target.closest ? e.target.closest("[data-ga-wl]") : null;
+    if (!t || !st || !st.root || !st.root.contains(t)) return;
+    e.stopPropagation();
+    var parts = t.getAttribute("data-ga-wl").split("|"), r = (st.wl || []).filter(function (x) { return String(x.id) === parts[0]; })[0];
+    if (!r || !global.GoDialog) return;
+    var next = r.status === parts[1] ? "neu" : parts[1];
+    GoDialog.confirm(r.name + " auf „" + WL_ST[next] + "“ setzen?", { ok: "Speichern", cancel: "Abbrechen", row: true }).then(function (yes) {
+      if (!yes) return;
+      host.rest("go_waitlist?id=eq." + encodeURIComponent(r.id), { method: "PATCH", prefer: "return=minimal", body: { status: next } })
+        .then(function () { if (host.toast) host.toast(WL_ST[next]); return loadWaitlist(); })
+        .catch(function () { if (host.toast) host.toast("Ging nicht"); });
+    });
+  });
+
   function inspPatch(id, body, msg) {
     body.updated_at = new Date().toISOString();
     return host.rest("go_inspiration?id=eq." + encodeURIComponent(id), { method: "PATCH", prefer: "return=minimal", body: body })
@@ -2447,6 +2492,7 @@
 
   var TABS = [
     { id: "news", label: "Nachrichten" },
+    { id: "waitlist", label: "Warteliste" },
     { id: "reports", label: "Meldungen" },
     { id: "inspiration", label: "Freunde von Freunden" },
     { id: "wa", label: "Erinnerungen" },
@@ -2475,6 +2521,7 @@
     function take(x) { x = String(x || ""); if (x > at) at = x; }
     if (id === "news" && st.data) items(st.data).forEach(function (it) { take(it.at); });
     if (id === "reports" && Array.isArray(st.reports)) st.reports.forEach(function (r) { take(r.created_at); });
+    if (id === "waitlist" && Array.isArray(st.wl)) st.wl.forEach(function (r) { take(r.created_at); });
     if (id === "tickets" && Array.isArray(st.tickets)) st.tickets.forEach(function (t) { take(t.created_at); });
     if (id === "inspiration" && Array.isArray(st.insp)) st.insp.forEach(function (r) { if (r.status === "eingereicht") take(r.updated_at); if (r.pending_at) take(r.pending_at); });
     return at;
@@ -2509,7 +2556,7 @@
       return;
     }
     var fa = document.activeElement, fq = fa && fa.getAttribute ? fa.getAttribute("data-ga-q") : null, fpos = fq ? fa.selectionStart : 0;
-    st.body.innerHTML = st.tab === "inspiration" ? paintInspiration() : st.tab === "reports" ? paintReports() : st.tab === "news" ? paintNews() : st.tab === "wa" ? paintWa() : st.tab === "ex" ? paintEx() : st.tab === "circles" ? paintOrgs("circle") : st.tab === "places" ? paintPlaces() : st.tab === "alts" ? paintAlts() : st.tab === "groups" ? paintOrgs("group") : st.tab === "tickets" ? paintTickets() : st.tab === "analyse" ? paintAnalyse() : paintCoaches();
+    st.body.innerHTML = st.tab === "waitlist" ? paintWaitlist() : st.tab === "inspiration" ? paintInspiration() : st.tab === "reports" ? paintReports() : st.tab === "news" ? paintNews() : st.tab === "wa" ? paintWa() : st.tab === "ex" ? paintEx() : st.tab === "circles" ? paintOrgs("circle") : st.tab === "places" ? paintPlaces() : st.tab === "alts" ? paintAlts() : st.tab === "groups" ? paintOrgs("group") : st.tab === "tickets" ? paintTickets() : st.tab === "analyse" ? paintAnalyse() : paintCoaches();
     if (fq) {
       var back = st.body.querySelector('[data-ga-q="' + fq + '"]');
       if (back) { back.focus(); try { back.setSelectionRange(fpos, fpos); } catch (e) {} }
@@ -3413,7 +3460,7 @@
     st = { root: root, body: root.querySelector(".cp-body"), title: root.querySelector(".ga-bar h2"), menu: root.querySelector(".ga-menu"), tabs: root.querySelector(".ga-tabs"),
       tab: tab || "news", seenBefore: lastSeen(), data: null, accounts: [] };
     /* Markierungen an den Reitern brauchen die Daten schon beim Öffnen */
-    setTimeout(function () { if (!st) return; if (!st.reports) loadReports(); if (!st.tickets) loadTickets(); if (!st.insp) loadInspiration(); }, 400);
+    setTimeout(function () { if (!st) return; if (!st.reports) loadReports(); if (!st.tickets) loadTickets(); if (!st.insp) loadInspiration(); if (!st.wl) loadWaitlist(); }, 400);
     root.addEventListener("click", onClick);
     root.addEventListener("change", onChange);
     ["dragover", "dragleave", "drop"].forEach(function (ev) { root.addEventListener(ev, onPlaceDrag); });
