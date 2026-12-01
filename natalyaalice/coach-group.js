@@ -90,9 +90,9 @@
     var coach = encodeURIComponent(s.coach.id);
     var jobs = [host.rest("rpc/go_coach_group_members", { method: "POST", body: { p_coach: s.coach.id } }).catch(function () { return null; })];
     if (s.mode === "coachcal") {
-      /* Ich als Coach (Plus): meine Termine so, wie Coachees sie unter „Mein Coach“ sehen, plus private */
-      jobs.push(host.rest("events?user_id=eq." + encodeURIComponent(me()) + "&status=eq.geplant&coach_group=not.is.true&starts_at=gte." + encodeURIComponent(from) +
-        "&starts_at=lt." + encodeURIComponent(to) + "&select=id,title,starts_at,location,item_type,visibility&order=starts_at.asc&limit=80").catch(function () { return []; }));
+      /* Ich als Coach (Plus): alle meine geplanten Termine. Coachees sehen nur, wozu ich sie mit + einlade (go_workout_invites). */
+      jobs.push(host.rest("events?user_id=eq." + encodeURIComponent(me()) + "&status=eq.geplant&starts_at=gte." + encodeURIComponent(from) +
+        "&starts_at=lt." + encodeURIComponent(to) + "&select=id,title,starts_at,location,item_type,visibility,coach_group&order=starts_at.asc&limit=80").catch(function () { return []; }));
     } else if (s.mode === "coach") {
       jobs.push(host.rest("rpc/go_coach_cards", { method: "POST", body: { p_coach: s.coach.id } }).catch(function () { return []; }));
       jobs.push(host.rest("events?user_id=eq." + encodeURIComponent(me()) + "&coach_group=eq.true&status=neq.ausgefallen&starts_at=gte." + encodeURIComponent(from) +
@@ -134,7 +134,10 @@
       s.members = r[0] || [];
       if (s.mode === "coachcal") {
         s.own = (r[1] || []).filter(function (e) { return e && e.item_type !== "support_session" && e.item_type !== "nutrition_log"; });
-        return;
+        s.events = s.own;
+        if (!s.own.length) { s.inv = []; return; }
+        return host.rest("go_workout_invites?from_id=eq." + encodeURIComponent(me()) + "&event_id=in.(" + s.own.map(function (e) { return e.id; }).join(",") + ")&status=neq.cancelled&select=event_id,to_id,status")
+          .catch(function () { return []; }).then(function (inv) { s.inv = inv || []; });
       }
       if (s.mode === "coach") {
         s.cards = {};
@@ -260,13 +263,17 @@
       var past = iso < t;
       var out = "", k = 0;
       if (s.mode === "coachcal") {
-        /* − nimmt das Event aus der Sicht der Coachees (privat), + gibt es wieder frei (Freunde und Coachees) */
+        /* Eigene Termine weiß mit +: + lädt Coachees ein (Gruppentraining), erst dann sehen sie es und können zusagen.
+           Mit Coachees geteilt: dunkel, Tippen zeigt wer dabei ist, weitere einladen, zurückziehen. */
         (s.own || []).filter(function (e) { return berlinDay(e.starts_at) === iso; }).forEach(function (e) {
-          var open = e.visibility !== "privat";
-          out += '<div class="wr-dayrow wr-zrec-row wr-ga-row is-group' + (open ? " is-zirkel" : " is-hidden-cc") + (past ? " is-past" : "") + '"><div class="wr-dayrow__mid"><span class="wr-dayrow__title"><b>' + (k++ ? "" : label) + "</b> " +
-            esc(e.title || "Training") + " · " + esc(berlinTime(e.starts_at)) + '</span><span class="wr-dayrow__tag">' +
-            esc([e.location, open ? "für Coachees sichtbar" : "privat, Coachees sehen es nicht"].filter(Boolean).join(" · ")) + "</span></div>" +
-            (past ? "<span></span>" : '<button type="button" class="gcg__plus" data-gcg-vis="' + esc(e.id) + '" data-on="' + (open ? 1 : 0) + '" aria-label="' + (open ? "Für Coachees ausblenden" : "Für Coachees freigeben") + '">' + (open ? "−" : "+") + "</button>") + "</div>";
+          var inv = (s.inv || []).filter(function (x) { return String(x.event_id) === String(e.id); });
+          var shared = inv.length > 0 || e.coach_group;
+          var yes = inv.filter(function (x) { return x.status === "accepted"; }).length;
+          var tag = shared ? [e.location, inv.length ? inv.length + " Coachees eingeladen" : "noch niemand eingeladen", yes ? yes + " dabei" : ""] : [e.location, "nur Du"];
+          out += '<div class="wr-dayrow wr-zrec-row wr-ga-row' + (shared ? " is-zirkel is-group" : "") + (past ? " is-past" : "") + '"' + (shared ? ' data-gcg-ev="' + esc(e.id) + '" role="button"' : "") +
+            '><div class="wr-dayrow__mid"><span class="wr-dayrow__title"><b>' + (k++ ? "" : label) + "</b> " +
+            esc(e.title || "Training") + " · " + esc(berlinTime(e.starts_at)) + '</span><span class="wr-dayrow__tag">' + esc(tag.filter(Boolean).join(" · ")) + "</span></div>" +
+            (past || shared ? "<span></span>" : '<button type="button" class="gcg__plus" data-gcg-share="' + esc(e.id) + '" aria-label="Als Gruppentraining für Coachees freigeben">+</button>') + "</div>";
         });
       } else if (s.mode === "coach") {
         s.events.filter(function (e) { return berlinDay(e.starts_at) === iso; }).forEach(function (e) {
@@ -314,7 +321,8 @@
       var ds = dayState(s, iso);
       var mgr = s.mode === "coach" || s.mode === "coachcal";
       var stateTxt = mgr || ds.closed ? ds.label : "";
-      var canAdd = mgr && !past && !ds.closed;
+      /* Ich als Coach: unter jedem Tag eine leere Zeile mit +, auch an Tagen ohne PT-Stunden */
+      var canAdd = mgr && !past && (!ds.closed || s.mode === "coachcal");
       if (!k) {
         out = '<div class="wr-dayrow wr-zrec-row is-empty' + (past ? " is-past" : "") + (ds.closed ? " is-closed" : "") + '"><div class="wr-dayrow__mid"><span class="wr-dayrow__title"><b>' + label + '</b> <span class="wr-dayrow__free">' + esc(stateTxt || "frei") + "</span></span></div>" +
           (canAdd ? '<button type="button" class="gcg__plus" data-gcg-add="' + iso + '" aria-label="Event am ' + DAYS_LONG[dow(iso)] + ' anlegen">+</button>' : "<span></span>") + "</div>";
@@ -399,7 +407,8 @@
     var items = info.map(function (t) { return { info: t }; });
     if (berlinDay(ev.starts_at) === todayIso() && host.openStampForEvent) items.push({ label: "QR-Code zum Stempeln", value: "qr" });
     if (berlinDay(ev.starts_at) >= todayIso()) items.push({ label: "Weitere einladen", value: "more" });
-    items.push({ label: "Event löschen", value: "del" });
+    if (ev.coach_group || s.mode !== "coachcal") items.push({ label: "Event löschen", value: "del" });
+    else if (inv.length) items.push({ label: "Für Coachees zurückziehen", value: "unshare" });
     GoDialog.choose((ev.title || "Gruppentraining") + " · " + shortDay(berlinDay(ev.starts_at)) + " " + berlinTime(ev.starts_at), items, { center: true }).then(function (v) {
       if (v === "qr") { host.openStampForEvent(ev.id, null); return; }
       if (v === "more") {
@@ -407,6 +416,13 @@
           if (!ids || !ids.length) return;
           sendInvites(s, ev, ids).then(function () { if (host.toast) host.toast("Eingeladen"); return refresh(s); })
             .catch(function () { host.toast("Einladen ging nicht"); });
+        });
+      } else if (v === "unshare") {
+        GoDialog.confirm("Für Coachees zurückziehen?", { body: "Die Einladungen werden zurückgenommen. Dein Termin bleibt.", ok: "Zurückziehen", cancel: "Abbrechen" }).then(function (yes) {
+          if (!yes) return;
+          host.rest("go_workout_invites?from_id=eq." + encodeURIComponent(me()) + "&event_id=eq." + encodeURIComponent(id), { method: "PATCH", prefer: "return=minimal", body: { status: "cancelled", updated_at: new Date().toISOString() } })
+            .then(function () { if (host.toast) host.toast("Zurückgezogen"); return refresh(s); })
+            .catch(function () { host.toast("Ging nicht"); });
         });
       } else if (v === "del") {
         GoDialog.confirm("Event löschen?", { body: inv.length ? "Die Einladungen werden zurückgezogen." : "", ok: "Löschen", cancel: "Abbrechen" }).then(function (yes) {
@@ -481,6 +497,18 @@
       ]).then(function (v) {
         if (v === "group") addEvent(s, isoA);
         else if (v === "pt" && host.openPtCal) host.openPtCal(isoA);
+      });
+      return;
+    }
+    var sh = t.closest("[data-gcg-share]");
+    if (sh) {
+      var evS = (s.own || []).filter(function (e) { return String(e.id) === sh.getAttribute("data-gcg-share"); })[0];
+      if (!evS) return;
+      if (!s.members.length) { GoDialog.alert("Noch keine Coachees. Coachees wählen Dich unter Kreise → Hinzufügen → Coach."); return; }
+      pickCoachees(s, (evS.title || "Training") + " · " + shortDay(berlinDay(evS.starts_at)) + " " + berlinTime(evS.starts_at) + ": Coachees einladen").then(function (ids) {
+        if (!ids || !ids.length) return;
+        sendInvites(s, evS, ids).then(function () { if (host.toast) host.toast("Eingeladen"); return refresh(s); })
+          .catch(function () { host.toast("Einladen ging nicht"); });
       });
       return;
     }
