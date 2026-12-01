@@ -915,7 +915,8 @@
     /* feed_hidden: „Speichern ohne Posting“ (go-events-feed-hidden.sql) */
     /* pt_session_id: Personal Training von Coach und Coachee (go-pt-events.sql) */
     /* copy_of: eigene Einheit beim Gruppentraining, nie als eigene Karte (go-group-copy.sql) */
-    return rest("events?select=" + fullSel + ",bubble_id,group_id,feed_hidden,circle_id,feed_compact,photos,pt_session_id,copy_of" + range)
+    return rest("events?select=" + fullSel + ",bubble_id,group_id,feed_hidden,circle_id,feed_compact,photos,pt_session_id,copy_of,alternative_id" + range)
+      .catch(function () { return rest("events?select=" + fullSel + ",bubble_id,group_id,feed_hidden,circle_id,feed_compact,photos,pt_session_id,copy_of" + range); })
       .catch(function () { return rest("events?select=" + fullSel + ",bubble_id,group_id,feed_hidden,circle_id,feed_compact,photos,pt_session_id" + range); })
       .catch(function () { return rest("events?select=" + fullSel + ",bubble_id,group_id,feed_hidden,circle_id,feed_compact,photos" + range); })
       .catch(function () { return rest("events?select=" + fullSel + ",bubble_id,group_id,feed_hidden,circle_id,feed_compact" + range); })
@@ -5896,6 +5897,22 @@
     }
     startEventNow(ev);
   }
+  /* Ausdauer: Timer oder Stoppuhr (GoTimer fragt selbst), ohne Timer-Modul „Eintragen“ */
+  function startCardio(ev, minutes) {
+    if (global.GoTimer) { GoTimer.start({ id: ev.id, title: ev.title || "Ausdauer", minutes: minutes || 30 }); return; }
+    logEvent(Object.assign({}, ev, { category: "ausdauer" }));
+  }
+  /* Eingetragene Katalog-Alternative später starten: gleicher Ablauf wie beim Sofort-Start */
+  function startAltEvent(ev) {
+    return rest("go_alternatives?id=eq." + encodeURIComponent(ev.alternative_id) + "&select=category,minutes,blocks").then(function (rows) {
+      var a = rows && rows[0];
+      if (!a) return logEvent(ev);
+      if (a.blocks && a.blocks.length && host.openEventWorkout) return host.openEventWorkout(ev);
+      if (a.category === "ausdauer") return startCardio(ev, a.minutes);
+      logEvent(ev);
+    }).catch(function () { logEvent(ev); });
+  }
+
   function startEventNow(ev) {
     markStarted(ev);
     if (ev.category === "zirkel") {
@@ -5916,6 +5933,7 @@
       return;
     }
     /* Kraft: immer Workout. Ausdauer: Eieruhr. Diverses: „Schreib, wie es war“. */
+    if (ev.alternative_id && ev.status !== "erledigt") { startAltEvent(ev); return; }
     if (ev.category === "kraft" && host.openEventWorkout) {
       host.openEventWorkout(ev);
       return;
@@ -5981,7 +5999,7 @@
         /* Katalog-Alternativen haben keinen Kurs: in der DB immer Kategorie „alternative“ (events_course_or_alternative_chk).
            kind (kraft/ausdauer) steuert nur den Ablauf im Dialog. */
         var payload = { category: "alternative", course_id: null, title: alt.title, visibility: "team", alternative_id: alt.id };
-        return planAlternative(kind, { id: null, title: alt.title, quick: true }, payload, replace);
+        return planAlternative(kind, { id: null, title: alt.title, quick: true, blocks: alt.blocks || null, minutes: alt.minutes || 0 }, payload, replace);
       });
     }).catch(function () { pickAltUnit(replace); });
   }
@@ -6256,20 +6274,18 @@
           .then(function () { if (host.toast) host.toast(unit.title + " um " + r.time + " eingetragen"); })
           .catch(function () { if (host.toast) host.toast("Eintragen ging nicht"); });
       }
-      /* Katalog-Alternative (quick): kein Workout-Editor, gleich als erledigt eintragen */
-      if ((kind === "kraft" || kind === "ausdauer") && !unit.quick) {
+      /* Sofort starten wie ein normales Event: mit Übungen → Workout (Sätze, Wdh., Gewicht);
+         Ausdauer → Timer oder Stoppuhr; sonst „Wie war es?“ */
+      var hasBlocks = !!(unit.blocks && unit.blocks.length);
+      if (hasBlocks || kind === "kraft" || kind === "ausdauer") {
         return createUnplannedEvent(p).then(function (nev) {
+          if (!nev.alternative_id && p.alternative_id) nev.alternative_id = p.alternative_id;
           return markReplaced(replace, nev).then(function () { return refresh(); }).then(function () {
-            if (kind === "kraft" && host.openEventWorkout) { host.openEventWorkout(nev); return; }
-            if (kind === "ausdauer") {
-              return GoDialog.choose(nev.title || "Ausdauer", [{ label: "Start mit Timer", value: "timer" }, { label: "Eintragen: Strecke und Dauer", value: "log" }]).then(function (v) {
-                if (v === "timer" && global.GoTimer) GoTimer.start({ id: nev.id, title: nev.title || "Ausdauer", minutes: 30 });
-                else if (v === "log") logEvent(Object.assign({}, nev, { category: "ausdauer" }));
-              });
-            }
+            if ((hasBlocks || kind === "kraft") && host.openEventWorkout) { host.openEventWorkout(nev); return; }
+            if (kind === "ausdauer") return startCardio(nev, unit.minutes);
             logEvent(nev);
           });
-        });
+        }).catch(function () { if (host.toast) host.toast("Starten ging nicht"); });
       }
       /* Bewegung / Sonstiges: gleich erledigt eintragen. Schritte, Ausdauer, Sonstiges mit Feldern (Event erst beim Speichern) */
       var probe = Object.assign({}, p, { title: unit.title || p.title, category: kind });
