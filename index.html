@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>gogogo · Wie früher Vereinstraining. Nur für Dein Leben heute.</title>
-  <meta name="description" content="Trainingsplan, echte Menschen, Zirkeltraining. Trag Dich ein und bekomm Deinen Zugangscode." />
+  <title>gogogo · Wie früher Vereinstraining. Nur passend zu Deinem Leben heute.</title>
+  <meta name="description" content="Ein Plan für jeden Tag, Leute zum Trainieren, Zirkeltraining. Trag Dich ein und Du bekommst Deinen Zugangscode." />
   <meta property="og:title" content="gogogo · Wie früher Vereinstraining." />
-  <meta property="og:description" content="Nur für Dein Leben heute." />
+  <meta property="og:description" content="Nur passend zu Deinem Leben heute." />
   <meta property="og:image" content="https://www.gogogo.social/assets/gogogo/landing-kraft-1888.webp" />
   <link rel="canonical" href="https://www.gogogo.social/" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -65,18 +65,18 @@
   </header>
 
   <section class="hero" role="img" aria-label="Krafttraining zu zweit am Rack">
-    <div class="wrap"><h1>Wie früher Vereinstraining. <em>Nur für Dein Leben heute.</em></h1></div>
+    <div class="wrap"><h1>Wie früher Vereinstraining. <em>Nur passend zu Deinem Leben heute.</em></h1></div>
   </section>
 
   <main id="dabei">
     <div class="wrap">
       <span class="small">gogogo · Berlin</span>
       <h2>Trag Dich ein.</h2>
-      <p id="lead">Dein Zugangscode kommt per E-Mail.</p>
+      <p id="lead">Du bekommst Deinen Zugangscode per E-Mail.</p>
 
       <form id="f" novalidate>
-        <label class="opt"><input type="checkbox" name="i" value="buddy" />Leute für Sport</label>
-        <label class="opt"><input type="checkbox" name="i" value="plan" />Ein Plan für meinen Alltag</label>
+        <label class="opt"><input type="checkbox" name="i" value="buddy" />Leute zum Trainieren</label>
+        <label class="opt"><input type="checkbox" name="i" value="plan" />Ein Plan, der in meinen Alltag passt</label>
         <label class="opt"><input type="checkbox" name="i" value="zirkel" />Zirkeltraining</label>
         <div class="gap"></div>
         <input class="in" type="text" id="n" autocomplete="given-name" maxlength="80" placeholder="Vorname" aria-label="Vorname" />
@@ -85,7 +85,7 @@
         <input class="in" type="text" id="r" maxlength="80" placeholder="Empfohlen von (optional)" aria-label="Empfohlen von, optional" />
         <button class="btn" type="submit" id="go">Zugangscode anfordern <span aria-hidden="true">↗</span></button>
         <p class="msg" id="msg" role="status" aria-live="polite"></p>
-        <p class="small">Wir kontaktieren Dich nur zu gogogo. <a href="/datenschutz/">Datenschutz</a></p>
+        <p class="small">Wir schreiben Dir nur wegen gogogo. <a href="/datenschutz/">Datenschutz</a></p>
       </form>
 
       <a class="btn line" id="has" href="/login/">Du hast bereits einen Zugang? <span aria-hidden="true">↗</span></a>
@@ -137,7 +137,7 @@
       var first = $("n").value.trim().replace(/\s+/g, " "), email = $("e").value.trim().toLowerCase(), phone = $("p").value.trim(), ref = $("r").value.trim();
       if (!ints.length) { msg.textContent = "Wähl aus, was Du suchst."; return; }
       if (!first) { msg.textContent = "Wie heißt Du?"; return; }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { msg.textContent = "Bitte prüf Deine E-Mail."; return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { msg.textContent = "Die E-Mail Adresse stimmt noch nicht."; return; }
       msg.textContent = "Einen Moment …"; go.disabled = true;
       var sent = false;
       try { await sendCode(first, email); sent = true; } catch (err) { if (err.status === 429) { msg.textContent = "Zu viele Versuche. Warte kurz."; go.disabled = false; return; } }
@@ -147,7 +147,7 @@
           body: JSON.stringify({ name: first, contact: email, phone: phone || null, interests: ints, referred_by: ref || null, code_sent: sent,
             source: (qs.get("utm_source") || qs.get("src") || "start").slice(0, 40) }) });
         if (!r.ok && !sent) throw new Error(r.status);
-      } catch (err2) { msg.textContent = "Hat nicht geklappt. Versuch es bitte noch einmal."; go.disabled = false; return; }
+      } catch (err2) { msg.textContent = "Das hat nicht geklappt. Versuch es bitte noch einmal."; go.disabled = false; return; }
       me = { first: first, email: email };
       $("f").style.display = "none";
       $("has").style.display = "none";
@@ -157,7 +157,7 @@
         $("f2").style.display = "block"; $("c").focus();
       } else {
         document.querySelector("main h2").textContent = "Danke, " + first.split(" ")[0] + ".";
-        $("lead").textContent = "Wir melden uns persönlich bei Dir.";
+        $("lead").textContent = "Du stehst auf der Liste. Wir melden uns bei Dir.";
       }
     });
 
