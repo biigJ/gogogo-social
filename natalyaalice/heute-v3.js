@@ -7378,7 +7378,8 @@
              gleichzeitig aufgehenden Dialog (Einladung) übereinander */
           var tries = 0, free = 0;
           (function wait() {
-            free = !document.querySelector(".god") && !document.hidden ? free + 1 : 0;
+            /* auch die ersten Schritte (.gob) und der Plan-Picker (.gpl) zählen als offen */
+            free = !document.querySelector(".god, .gob, .gpl") && !document.hidden ? free + 1 : 0;
             if (free >= 2) return res(true);
             if (++tries > 80) return res(false);
             setTimeout(wait, 1500);
