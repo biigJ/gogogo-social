@@ -664,7 +664,10 @@
     if (st.step === "arrange" && !st.arrangeOnly) return paintList();
     if (st.step === "indiv") return paintGoals();
     if (st.step === "list" && st.mode === "self") return paintGoals();
+    /* erster Schritt: eine Ebene zurück ins öffnende Menü, nicht ganz raus */
+    var cb = st.onBack;
     close();
+    if (cb) cb();
   }
 
   function close() {
@@ -695,7 +698,8 @@
       host: opts.host, mode: opts.mode === "coach" ? "coach" : "self",
       userId: opts.userId || (opts.host.me && opts.host.me()), userName: opts.userName || "",
       onDone: opts.onDone, onEditWeek: opts.onEditWeek, onPick: opts.onPick, goals: [], plans: null, step: "load",
-      arrangeOnly: !!(opts.arrange && opts.arrange.courseId), weeks: (opts.arrange && opts.arrange.weeks) || 0
+      arrangeOnly: !!(opts.arrange && opts.arrange.courseId), weeks: (opts.arrange && opts.arrange.weeks) || 0,
+      onBack: (typeof opts.onBack === "function" ? opts.onBack : null)
     };
     st.title.textContent = "Wochenpläne";
     root.addEventListener("click", onClick);

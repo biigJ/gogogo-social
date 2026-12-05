@@ -2574,12 +2574,13 @@
     });
   }
 
-  function openPlanPicker(afterDone) {
+  function openPlanPicker(afterDone, onBack) {
     if (!global.GoPlanPicker) return;
     global.GoPlanPicker.open({
       host: { rest: rest, me: me, toast: function (m) { if (host.toast) host.toast(m); } },
       mode: "self",
       userId: me(),
+      onBack: (typeof onBack === "function" ? onBack : null),
       onDone: function () {
         if (global.GoTama) global.GoTama.invalidate();
         refresh();
@@ -4879,7 +4880,7 @@
         GoDialog.choose("", items, { center: true }).then(function (v) {
           /* erst nach dem Dialog-Klick öffnen, sonst schließt derselbe Klick das neue Sheet wieder */
           setTimeout(function () {
-            if (v === "plan") openPlanPicker();
+            if (v === "plan") openPlanPicker(null, function () { openDeineWoche(); });
             if (v === "days") { state.daysSaved = false; openDaysEditor(); state.menuBack = true; }
             /* Mitglieder: vorher fragen, ob sie lieber das nächste Zirkeltraining ihres Circles übernehmen */
             if (v === "zrec") { if (global.GoCircle && GoCircle.askBeforeOwn) GoCircle.askBeforeOwn(function () { openZirkelRecurring(); state.menuBack = true; }); else { openZirkelRecurring(); state.menuBack = true; } }
