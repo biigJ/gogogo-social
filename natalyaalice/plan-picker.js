@@ -437,6 +437,17 @@
         '<button type="button" class="gpl__btn gpl__btn--quiet" data-gpp-goals>Noch mal</button>';
       return;
     }
+    /* auf drei auffüllen, falls zu wenige genau passen: weitere öffentliche Pläne (gleiche Ausrüstung) als Pro-Vorschläge */
+    if (list.length < 3) {
+      var have = {};
+      list.forEach(function (c) { have[String(c.id)] = 1; });
+      var extra = (st.plans || []).filter(function (c) {
+        return !have[String(c.id)] && (!st.place || placeOk(c, st.place));
+      }).sort(function (a, b) {
+        return (a.level || 9) - (b.level || 9) || String(a.title).localeCompare(String(b.title), "de");
+      });
+      list = list.concat(extra).slice(0, 3);
+    }
     var three = list.slice(0, 3);
     st.body.innerHTML = '<p class="gpl__lead">Drei Pläne für Dich. Einer gratis, zwei mit Pro. Du kannst später jederzeit wechseln.</p>' +
       '<div class="gpl__rail">' + three.map(function (c, i) {
