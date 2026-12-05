@@ -5703,6 +5703,11 @@
     .stamp-pass.has-stack { cursor: pointer; touch-action: none; }
     .stamp-pass.is-swiping { transition: none !important; }
     .stamp-pass.is-swapped { transition: transform .22s ease, opacity .22s ease; }
+    /* Echter Stapel: hintere Karten als eigene, unbewegliche Ebene; nur die Oberkarte (.stamp-pass) wird beim Wischen bewegt */
+    .stamp-pass__deck { position: relative; display: flex; justify-content: center; }
+    .stamp-pass__deck .stamp-pass { z-index: 1; }
+    .stamp-pass__back { position: absolute; left: 0; right: 0; top: 0; bottom: 0; z-index: 0; pointer-events: none; }
+    .stamp-pass__back i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -1px 0 rgba(0,0,0,.28); }
     .stamp-pass__stackdots { display: flex; justify-content: center; gap: 6px; margin: 6px 0 0; }
     .stamp-pass__stackdots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(246,241,232,.4); }
     .stamp-pass__stackdots i.is-on { background: #F6F1E8; }
@@ -8356,6 +8361,8 @@
     </div>
   </div>
   <div class="sand-modal" id="stamp-card-modal" hidden>
+    <div class="stamp-pass__deck" id="stamp-card-deck">
+    <div class="stamp-pass__back" id="stamp-card-back" aria-hidden="true"></div>
     <div class="stamp-pass" role="dialog" aria-modal="true" aria-label="Stempelkarte">
       <button type="button" class="stamp-pass__pen" id="stamp-card-pen" aria-label="Stempelkarte bearbeiten" hidden>
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>
@@ -8378,6 +8385,7 @@
         <img id="stamp-card-qr" alt="QR-Code der Stempelkarte" width="168" height="168" />
         <code id="stamp-card-id"></code>
       </div>
+    </div>
     </div>
   </div>
   <div class="sand-modal" id="gogogo-toast" hidden>
@@ -16402,31 +16410,33 @@
           pass.addEventListener("touchcancel", swipeEnd);
         }
         function paintStackDots() {
+          /* Punkte entfallen: der echte Stapel zeigt die Anzahl selbst */
           paintStackBack();
           var d = document.getElementById("stamp-card-stackdots");
-          if (!d) return;
-          var st = modal._stack || [];
-          d.hidden = st.length < 2;
-          d.innerHTML = st.map(function (_, i) { return '<i class="' + (i === modal._stackAt ? "is-on" : "") + '"></i>'; }).join("");
+          if (d) { d.hidden = true; d.innerHTML = ""; }
         }
       }
 
-      /* Hintere Karten: volle Breite in ihrer eigenen Farbe, Oberkanten je 30 px versetzt, feine Kante zur Trennung */
+      /* Hintere Karten als echte, unbewegliche Ebene (#stamp-card-back): je Karte ein Streifen in ihrer Farbe,
+         Oberkanten in Stapelreihenfolge versetzt. Die Oberkarte (.stamp-pass) bleibt frei und wird allein gewischt. */
       function paintStackBack() {
         var modal = document.getElementById("stamp-card-modal");
         var pass = modal && modal.querySelector(".stamp-pass");
-        if (!pass) return;
+        var deck = document.getElementById("stamp-card-deck");
+        var back = document.getElementById("stamp-card-back");
+        if (!pass || !deck || !back) return;
         var st = (modal._stack || []);
-        var n = Math.min(2, Math.max(0, st.length - 1));
-        if (!n) { pass.style.boxShadow = ""; pass.style.marginTop = ""; return; }
-        var at = modal._stackAt || 0, sh = [];
-        for (var k = 1; k <= n; k++) {
+        var cap = Math.min(Math.max(0, st.length - 1), 5);   /* alle hinteren Karten, gedeckelt */
+        pass.style.boxShadow = ""; pass.style.marginTop = "";
+        if (!cap) { back.innerHTML = ""; deck.style.paddingTop = ""; return; }
+        var at = modal._stackAt || 0, html = "";
+        for (var k = cap; k >= 1; k--) {                     /* fern zuerst, nah zuletzt (liegt oben) */
           var c = st[(at + k) % st.length] || {};
           var col = STAMP_COLORS[c.kind] || STAMP_COLORS.main;
-          sh.push("0 " + (-30 * k) + "px 0 0 " + col, "0 " + (-30 * k - 1) + "px 0 0 rgba(0,0,0,.28)");
+          html += '<i style="top:' + ((cap - k) * 14) + 'px;background:' + col + '"></i>';
         }
-        pass.style.boxShadow = sh.join(",");
-        pass.style.marginTop = 30 * n + "px";
+        back.innerHTML = html;
+        deck.style.paddingTop = (cap * 14) + "px";
       }
 
       function paypalDonateUrl() {
