@@ -113,6 +113,7 @@
     ".gin-move button{width:28px;height:28px;border:0;border-radius:50%;background:#2A2118;color:#F3EEE4;font-size:15px;cursor:pointer}" +
     ".gin-move button:disabled{opacity:.25}" +
     ".gin-cta{background:#2A2118 !important;color:#F3EEE4 !important;border-color:#2A2118 !important}" +
+    ".gin-admin{min-height:40px;margin:-10px 0 22px;border-style:dashed;opacity:.75;font-size:14px}" +
     ".gin-mic.is-on{background:#C7413B !important;color:#fff !important;border-color:#C7413B !important}" +
     ".gin-wide{width:100%}";
 
@@ -176,6 +177,7 @@
       var t = e.target.closest && e.target.closest("[data-gin-open],[data-gin-new],[data-gin-hand]");
       if (!t) return;
       if (t.hasAttribute("data-gin-hand")) { GoDialog.alert("Wischen für weitere Porträts."); return; }
+      if (t.hasAttribute("data-gin-admin-new")) { edit(null, function () { mount(el); }); return; }
       if (t.hasAttribute("data-gin-new")) {
         var own = (rows || []).filter(function (x) { return mine(x); })[0];
         edit(own || null, function () { mount(el); });
@@ -185,11 +187,16 @@
       if (r) openPage(r, function () { mount(el); });
     };
     load().then(function (list0) {
-      /* Jeder genau ein eigenes Porträt (bis zur Freigabe änderbar), oben über den anderen; auch Admins */
+      /* Jeder genau ein eigenes Porträt (bis zur Freigabe änderbar), oben über den anderen; auch Admins.
+         Admins können darunter zusätzlich Beispiele von Test-Accounts anlegen (Seeding), ohne die Ein-pro-Person-Regel zu brechen. */
       var ownAny = list0.filter(mine)[0];
-      if (!ownAny) top.innerHTML = '<button type="button" class="gin-new gin-cta" data-gin-new>Eigene Geschichte erzählen</button>';
-      else if (!ownAny.published) top.innerHTML = '<button type="button" class="gin-new" data-gin-new>Dein Beitrag: ' + esc(STATUS[stOf(ownAny)] || "") + " · bearbeiten</button>";
-      else top.innerHTML = '<button type="button" class="gin-new" data-gin-new>' + (ownAny.pending_at ? "Deine Änderung wird geprüft · bearbeiten" : "Deinen Beitrag erweitern") + "</button>";
+      var topHtml = !ownAny
+        ? '<button type="button" class="gin-new gin-cta" data-gin-new>Eigene Geschichte erzählen</button>'
+        : !ownAny.published
+          ? '<button type="button" class="gin-new" data-gin-new>Dein Beitrag: ' + esc(STATUS[stOf(ownAny)] || "") + " · bearbeiten</button>"
+          : '<button type="button" class="gin-new" data-gin-new>' + (ownAny.pending_at ? "Deine Änderung wird geprüft · bearbeiten" : "Deinen Beitrag erweitern") + "</button>";
+      if (isAdmin()) topHtml += '<button type="button" class="gin-new gin-admin" data-gin-admin-new>Beispiel anlegen (Admin)</button>';
+      top.innerHTML = topHtml;
       if (!list0.length) {
         list.innerHTML = '<p class="gin-empty">Die ersten Porträts kommen bald.</p>';
         return;
