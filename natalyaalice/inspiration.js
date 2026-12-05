@@ -190,11 +190,12 @@
       /* Jeder genau ein eigenes Porträt (bis zur Freigabe änderbar), oben über den anderen; auch Admins.
          Admins können darunter zusätzlich Beispiele von Test-Accounts anlegen (Seeding), ohne die Ein-pro-Person-Regel zu brechen. */
       var ownAny = list0.filter(mine)[0];
+      /* veröffentlichter eigener Beitrag: kein Top-Knopf, Bearbeiten erscheint beim Öffnen des eigenen Porträts */
       var topHtml = !ownAny
         ? '<button type="button" class="gin-new gin-cta" data-gin-new>Eigene Geschichte erzählen</button>'
         : !ownAny.published
           ? '<button type="button" class="gin-new" data-gin-new>Dein Beitrag: ' + esc(STATUS[stOf(ownAny)] || "") + " · bearbeiten</button>"
-          : '<button type="button" class="gin-new" data-gin-new>' + (ownAny.pending_at ? "Deine Änderung wird geprüft · bearbeiten" : "Deinen Beitrag erweitern") + "</button>";
+          : "";
       if (isAdmin()) topHtml += '<button type="button" class="gin-new gin-admin" data-gin-admin-new>Beispiel anlegen (Admin)</button>';
       top.innerHTML = topHtml;
       if (!list0.length) {
