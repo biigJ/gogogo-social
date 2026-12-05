@@ -2574,12 +2574,13 @@
     });
   }
 
-  function openPlanPicker(afterDone, onBack) {
+  function openPlanPicker(afterDone, onBack, assist) {
     if (!global.GoPlanPicker) return;
     global.GoPlanPicker.open({
       host: { rest: rest, me: me, toast: function (m) { if (host.toast) host.toast(m); } },
       mode: "self",
       userId: me(),
+      assist: !!assist,
       onBack: (typeof onBack === "function" ? onBack : null),
       onDone: function () {
         if (global.GoTama) global.GoTama.invalidate();
@@ -4867,6 +4868,7 @@
         var items = hasPlan
           ? [{ label: "Wochenplan ändern", value: "plan" }, { label: "Tage bearbeiten", value: "days" }]
           : [{ label: "Wochenplan wählen", value: "plan" }];
+        items.push({ label: "Plan mit Fragen aufbauen", value: "assist" });
         /* Zirkeltrainings legt man unter Kreise → Circle an (Wunsch 25.11.): hier ohne Überschrift, Namen und Zirkel-Einträge */
         /* Gruppen-Events ordnet man unter Community → Gruppe → „Events zuordnen“ zu */
         /* früher rechts am Bild: Einladen, Extern teilen, ics */
@@ -4881,6 +4883,7 @@
           /* erst nach dem Dialog-Klick öffnen, sonst schließt derselbe Klick das neue Sheet wieder */
           setTimeout(function () {
             if (v === "plan") openPlanPicker(null, function () { openDeineWoche(); });
+            if (v === "assist") openPlanPicker(null, function () { openDeineWoche(); }, true);
             if (v === "days") { state.daysSaved = false; openDaysEditor(); state.menuBack = true; }
             /* Mitglieder: vorher fragen, ob sie lieber das nächste Zirkeltraining ihres Circles übernehmen */
             if (v === "zrec") { if (global.GoCircle && GoCircle.askBeforeOwn) GoCircle.askBeforeOwn(function () { openZirkelRecurring(); state.menuBack = true; }); else { openZirkelRecurring(); state.menuBack = true; } }
