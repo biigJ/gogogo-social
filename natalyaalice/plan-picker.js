@@ -88,6 +88,8 @@
     ".gpl__art{position:relative;aspect-ratio:5/3;background:#E4DDD0;overflow:hidden}" +
     ".gpl__art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}" +
     ".gpl__play{position:absolute;right:10px;bottom:10px;min-height:34px;padding:0 12px;border-radius:999px;border:0;background:rgba(0,0,0,.65);color:#fff;font:inherit;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px;cursor:pointer}" +
+    ".gpl__pro{position:absolute;top:8px;left:8px;background:#2A2118;color:#F6F1E8;font-size:12px;font-weight:700;padding:3px 11px;border-radius:999px}" +
+    ".gpl__free{position:absolute;top:8px;left:8px;background:#C7413B;color:#fff;font-size:12px;font-weight:700;padding:3px 11px;border-radius:999px}" +
     ".gpl__cbody{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1}" +
     ".gpl__cbody h3{margin:0;font:600 21px/1.2 'Playfair Display',Georgia,serif;overflow-wrap:anywhere}" +
     ".gpl__meta{font-size:13px;color:rgba(42,33,24,.7)}" +
@@ -385,6 +387,74 @@
     });
   }
 
+  /* ---------- Assistent (Entwurf nach EGym): Tage, Dauer, Einschränkung, dann drei Pläne ---------- */
+  function paintADays() {
+    st.step = "aDays"; st.title.textContent = "Dein Rhythmus";
+    st.body.innerHTML = '<p class="gpl__q"><small>Frage 1 von 3</small><b>Wie viele Tage pro Woche?</b></p><div class="gpl__goals">' +
+      [1, 2, 3, 4, 5, 6, 7].map(function (d) {
+        return '<button type="button" class="gpl__goal' + (Number(st.assistAns.days) === d ? " is-on" : "") + '" data-gpp-adays="' + d + '"><span><b>' + d + (d === 1 ? " Tag" : " Tage") + "</b></span></button>";
+      }).join("") + "</div>";
+    if (st.body) st.body.scrollTop = 0;
+  }
+  function paintADuration() {
+    st.step = "aDur"; st.title.textContent = "Dein Rhythmus";
+    st.body.innerHTML = '<p class="gpl__q"><small>Frage 2 von 3</small><b>Wie lange pro Einheit?</b></p><div class="gpl__goals">' +
+      [30, 45, 60, 75, 90].map(function (m) {
+        return '<button type="button" class="gpl__goal' + (Number(st.assistAns.dur) === m ? " is-on" : "") + '" data-gpp-adur="' + m + '"><span><b>' + m + " Min</b></span></button>";
+      }).join("") + "</div>" +
+      '<button type="button" class="gpl__link" data-gpp-aback="days">Zurück</button>';
+    if (st.body) st.body.scrollTop = 0;
+  }
+  function paintALimit() {
+    st.step = "aLim"; st.title.textContent = "Dein Rhythmus";
+    var opts = [["keine", "Nichts, alles geht"], ["ruecken", "Rücken schonen"], ["knie", "Knie schonen"], ["schulter", "Schulter schonen"], ["zeit", "Wenig Zeit"]];
+    st.body.innerHTML = '<p class="gpl__q"><small>Frage 3 von 3</small><b>Sollen wir etwas schonen?</b></p><div class="gpl__goals">' +
+      opts.map(function (o) {
+        return '<button type="button" class="gpl__goal' + (st.assistAns.limit === o[0] ? " is-on" : "") + '" data-gpp-alim="' + o[0] + '"><span><b>' + esc(o[1]) + "</b></span></button>";
+      }).join("") + "</div>" +
+      '<button type="button" class="gpl__link" data-gpp-aback="dur">Zurück</button>';
+    if (st.body) st.body.scrollTop = 0;
+  }
+  function rankedPlansAssist() {
+    var list = (st.plans || []).slice().filter(function (c) {
+      return (!st.goals.length || (c.goals || []).some(function (g) { return st.goals.indexOf(g) !== -1; })) &&
+        (!st.place || placeOk(c, st.place));
+    });
+    var wantDays = Number(st.assistAns.days) || 0;
+    function dn(c) { return days(c).length; }
+    list.sort(function (a, b) {
+      return (wantDays ? Math.abs(dn(a) - wantDays) - Math.abs(dn(b) - wantDays) : 0) ||
+        (a.level || 9) - (b.level || 9) ||
+        String(a.title).localeCompare(String(b.title), "de");
+    });
+    return list;
+  }
+  function paintAssistResult() {
+    st.step = "aResult"; st.title.textContent = "Dein Vorschlag";
+    var list = rankedPlansAssist();
+    if (!list.length) {
+      st.body.innerHTML = '<p class="gpl__empty">Zu Deinen Angaben gibt es noch keinen Plan.</p>' +
+        '<button type="button" class="gpl__btn gpl__btn--quiet" data-gpp-goals>Noch mal</button>';
+      return;
+    }
+    var three = list.slice(0, 3);
+    st.body.innerHTML = '<p class="gpl__lead">Drei Pläne für Dich. Einer gratis, zwei mit Pro. Du kannst später jederzeit wechseln.</p>' +
+      '<div class="gpl__rail">' + three.map(function (c, i) {
+        var pro = i > 0;
+        var img = thumbOf(c.preview_url) || coverOf(c);
+        return '<article class="gpl__card">' +
+          '<div class="gpl__art">' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy" />' : "") +
+          (pro ? '<span class="gpl__pro">Pro</span>' : '<span class="gpl__free">Gratis</span>') + "</div>" +
+          '<div class="gpl__cbody"><h3>' + esc(c.title) + "</h3>" +
+          '<span class="gpl__meta">' + (c.level ? "Level " + c.level + " · " : "") + esc(mixText(c)) + "</span>" +
+          (pro
+            ? '<button type="button" class="gpl__btn gpl__btn--quiet" data-gpp-pro="' + esc(c.id) + '">Mit Pro freischalten</button>'
+            : '<button type="button" class="gpl__btn" data-gpp-apply="' + esc(c.id) + '">Diesen nehmen</button>') +
+          "</div></article>";
+      }).join("") + "</div>";
+    if (st.body) st.body.scrollTop = 0;
+  }
+
   function paintList() {
     st.step = "list";
     st.title.textContent = "Wochenpläne";
@@ -579,6 +649,7 @@
 
   function showPlans() {
     saveGoalToProfile();
+    if (st.assist) { return st.assistDone ? paintAssistResult() : paintADays(); }
     paintList();
     /* gogogo-Hybrid-Prinzip: einmal je Öffnen, wenn die Pläne erscheinen */
     if (!st.prinzipShown && global.GoDialog) {
@@ -622,7 +693,17 @@
       return;
     }
     if (t.closest("[data-gpp-next]")) return showPlans();
-    if (t.closest("[data-gpp-goals]")) { st.goalStep = 0; st.goals = []; st.place = ""; return paintGoals(); }
+    var ad = t.closest("[data-gpp-adays]");
+    if (ad) { st.assistAns.days = Number(ad.getAttribute("data-gpp-adays")); return paintADuration(); }
+    var adu = t.closest("[data-gpp-adur]");
+    if (adu) { st.assistAns.dur = Number(adu.getAttribute("data-gpp-adur")); return paintALimit(); }
+    var ali = t.closest("[data-gpp-alim]");
+    if (ali) { st.assistAns.limit = ali.getAttribute("data-gpp-alim"); st.assistDone = true; return paintAssistResult(); }
+    var ab = t.closest("[data-gpp-aback]");
+    if (ab) { return ab.getAttribute("data-gpp-aback") === "days" ? paintADays() : paintADuration(); }
+    var pro = t.closest("[data-gpp-pro]");
+    if (pro) { if (global.GoDialog) global.GoDialog.alert("gogogo Pro", { body: "Dieser Plan gehört zu gogogo Pro. Bald verfügbar für 20 € im Monat. Der Algorithmus passt Deinen Plan dann über die Wochen immer besser an.", center: true }); return; }
+    if (t.closest("[data-gpp-goals]")) { st.goalStep = 0; st.goals = []; st.place = ""; st.assistDone = false; return paintGoals(); }
     if (t.closest("[data-gpp-indiv]")) return paintIndividual();
     if (t.closest("[data-gpp-all]")) { st.goalStep = 0; st.goals = []; st.place = ""; return showPlans(); }
     if (t.closest("[data-gpp-coach]")) return chooseCoach();
@@ -661,7 +742,11 @@
 
   /* Zurück: Schritt zurück, auf der ersten Seite schließen (dann ist man wieder in Woche bzw. Selbst Coaching) */
   function back() {
-    if (st.step === "arrange" && !st.arrangeOnly) return paintList();
+    if (st.step === "aDays") return paintGoals();
+    if (st.step === "aDur") return paintADays();
+    if (st.step === "aLim") return paintADuration();
+    if (st.step === "aResult") { st.assistDone = false; return paintALimit(); }
+    if (st.step === "arrange" && !st.arrangeOnly) return st.assist ? paintAssistResult() : paintList();
     if (st.step === "indiv") return paintGoals();
     if (st.step === "list" && st.mode === "self") return paintGoals();
     /* erster Schritt: eine Ebene zurück ins öffnende Menü, nicht ganz raus */
@@ -699,7 +784,8 @@
       userId: opts.userId || (opts.host.me && opts.host.me()), userName: opts.userName || "",
       onDone: opts.onDone, onEditWeek: opts.onEditWeek, onPick: opts.onPick, goals: [], plans: null, step: "load",
       arrangeOnly: !!(opts.arrange && opts.arrange.courseId), weeks: (opts.arrange && opts.arrange.weeks) || 0,
-      onBack: (typeof opts.onBack === "function" ? opts.onBack : null)
+      onBack: (typeof opts.onBack === "function" ? opts.onBack : null),
+      assist: !!opts.assist, assistAns: {}, assistDone: false
     };
     st.title.textContent = "Wochenpläne";
     root.addEventListener("click", onClick);
