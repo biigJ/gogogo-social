@@ -186,12 +186,19 @@
     /* Desktop: Reiter statt Burger und Zurück-Pfeil; Schrift wie die Headline, Trennlinien dazwischen, Linie darunter */
     ".ga-tabs{display:none}" +
     "@media (min-width:900px){.ga-root .ga-bar{display:none}" +
-    ".ga-tabs{display:flex;align-items:center;justify-content:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 0 14px;padding:calc(14px + env(safe-area-inset-top,0px)) 24px 0;border-bottom:1px solid rgba(42,33,24,.22)}" +
+    ".ga-tabs{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;overflow:visible;margin:0 0 14px;padding:calc(14px + env(safe-area-inset-top,0px)) 24px 0;border-bottom:1px solid rgba(42,33,24,.22)}" +
     ".ga-tabs::-webkit-scrollbar{display:none}" +
     ".ga-tabs button{flex:none;border:0;background:none;padding:6px 16px 12px;margin:0 0 -1px;border-bottom:2px solid transparent;color:rgba(42,33,24,.5);font-family:'Playfair Display',Georgia,serif !important;font-size:22px !important;font-weight:600 !important;line-height:1.2;white-space:nowrap;cursor:pointer}" +
     ".ga-tabs button:hover{color:#2A2118}.ga-tabs button.is-on{color:#2A2118;border-bottom-color:#2A2118}" +
     ".ga-tabs button.has-new::after,.ga-menu button.has-new::after{content:'';display:inline-block;width:8px;height:8px;margin:0 0 0 6px;border-radius:50%;background:#C7413B;vertical-align:super}" +
-    ".ga-tabs .ga-tabsep{flex:none;width:1px;height:22px;margin-bottom:6px;background:rgba(42,33,24,.25)}}" +
+    ".ga-tabs .ga-tabsep{flex:none;width:1px;height:22px;margin-bottom:6px;background:rgba(42,33,24,.25)}" +
+    ".ga-grp{position:relative;flex:none}" +
+    ".ga-grpmenu{position:absolute;left:50%;transform:translateX(-50%);top:100%;z-index:4;min-width:210px;background:#F3EEE4;padding:6px 0;border:1px solid rgba(42,33,24,.12);border-radius:12px;box-shadow:0 16px 30px rgba(42,33,24,.18)}" +
+    ".ga-grpmenu[hidden]{display:none}" +
+    ".ga-tabs .ga-grpmenu button{display:block;width:100%;margin:0;padding:10px 18px;border:0;border-radius:0;color:#2A2118;font-family:Inter,system-ui,sans-serif !important;font-size:15px !important;font-weight:500 !important;line-height:1.3;text-align:left;white-space:nowrap}" +
+    ".ga-tabs .ga-grpmenu button:hover{background:rgba(42,33,24,.06)}" +
+    ".ga-tabs .ga-grpmenu button.is-on{font-weight:700 !important}" +
+    ".ga-caret{font-size:13px;vertical-align:1px}}" +
     ".ga-round{width:31px;height:31px;padding:0;border:1px solid #2A2118;border-radius:50%;display:grid;place-items:center;background:transparent;color:#2A2118;cursor:pointer}" +
     ".ga-round.ga-burger{border:0;border-radius:0}" +
     ".ga-burger span{display:block;width:30px;height:2.5px;background:currentColor;border-radius:2px;box-shadow:0 -11px 0 currentColor,0 11px 0 currentColor}" +
@@ -2508,6 +2515,15 @@
     { id: "groups", label: "Gruppen" },
     { id: "tickets", label: "Tickets" }
   ];
+  /* Desktop: Reiter in Dropdowns gebündelt, damit die Leiste nicht zu breit wird. Reihenfolge und Logik der Reiter bleiben wie in TABS. */
+  var TAB_GROUPS = [
+    { label: "Posteingang", ids: ["news", "wa", "tickets"] },
+    { label: "Prüfen", ids: ["waitlist", "reports", "inspiration"] },
+    { label: "Community", ids: ["coaches", "circles", "groups"] },
+    { label: "Inhalte", ids: ["editor", "alts", "places", "ex"] },
+    { label: "Analyse", ids: ["analyse"] }
+  ];
+  function tabById(id) { return TABS.filter(function (x) { return x.id === id; })[0]; }
   /* Markierung am Reiter: neuer Inhalt seit dem letzten Wechsel dorthin (je Gerät) */
   function tabSeenKey(id) { return "gogogo_admin_tab_seen_" + me() + "_" + id; }
   function tabSeen(id) {
@@ -2539,8 +2555,19 @@
   }
   function paintMenu() {
     if (st && st.tabs) {
-      st.tabs.innerHTML = '<button type="button" data-ga-close>Zurück zu Profil</button>' + TABS.map(function (t) {
-        return '<span class="ga-tabsep" aria-hidden="true"></span><button type="button" data-ga-tab="' + t.id + '" class="' + (st.tab === t.id ? "is-on" : "") + (tabHasNew(t.id) ? " has-new" : "") + '">' + t.label + "</button>";
+      var sep = '<span class="ga-tabsep" aria-hidden="true"></span>';
+      st.tabs.innerHTML = '<button type="button" data-ga-close>Zurück zu Profil</button>' + TAB_GROUPS.map(function (g) {
+        if (g.ids.length === 1) {
+          var one = tabById(g.ids[0]);
+          return sep + '<button type="button" data-ga-tab="' + one.id + '" class="' + (st.tab === one.id ? "is-on" : "") + (tabHasNew(one.id) ? " has-new" : "") + '">' + one.label + "</button>";
+        }
+        var active = g.ids.indexOf(st.tab) >= 0;
+        var grpNew = g.ids.some(function (id) { return tabHasNew(id); });
+        var inner = g.ids.map(function (id) {
+          var t = tabById(id);
+          return '<button type="button" data-ga-tab="' + id + '" class="' + (st.tab === id ? "is-on" : "") + (tabHasNew(id) ? " has-new" : "") + '">' + t.label + "</button>";
+        }).join("");
+        return sep + '<span class="ga-grp"><button type="button" data-ga-group="' + g.label + '" class="ga-grpbtn' + (active ? " is-on" : "") + (grpNew ? " has-new" : "") + '">' + g.label + ' <span class="ga-caret" aria-hidden="true">▾</span></button><span class="ga-grpmenu" hidden>' + inner + "</span></span>";
       }).join("");
     }
     if (!st || !st.menu) return;
@@ -3264,10 +3291,23 @@
   }
 
   function onClick(e) {
-    var t = e.target && e.target.closest ? e.target.closest("[data-ga-broadcast],[data-ga-close],[data-ga-burger],[data-ga-tab],[data-ga-coach],[data-ga-wa],[data-ga-sub],[data-ga-block],[data-ga-rdone],[data-ga-media],[data-ga-del],[data-ga-goal],[data-ga-info],[data-ga-req],[data-ga-vc],[data-ga-role],[data-ga-user],[data-gx],[data-gpl],[data-ga-places],[data-ga-plan],[data-ga-rec],[data-ga-uf],[data-ga-nfreset],[data-gt],[data-ga-admin],[data-ga-new],[data-ga-qr],[data-ga-pdfall],[data-ga-us],[data-ga-ts],[data-ga-trash],[data-ga-mg],[data-ga-log],[data-ga-an],[data-galt]") : null;
+    var t = e.target && e.target.closest ? e.target.closest("[data-ga-broadcast],[data-ga-close],[data-ga-burger],[data-ga-group],[data-ga-tab],[data-ga-coach],[data-ga-wa],[data-ga-sub],[data-ga-block],[data-ga-rdone],[data-ga-media],[data-ga-del],[data-ga-goal],[data-ga-info],[data-ga-req],[data-ga-vc],[data-ga-role],[data-ga-user],[data-gx],[data-gpl],[data-ga-places],[data-ga-plan],[data-ga-rec],[data-ga-uf],[data-ga-nfreset],[data-gt],[data-ga-admin],[data-ga-new],[data-ga-qr],[data-ga-pdfall],[data-ga-us],[data-ga-ts],[data-ga-trash],[data-ga-mg],[data-ga-log],[data-ga-an],[data-galt]") : null;
     if (st && st.menu && !st.menu.hidden && (!t || !t.hasAttribute("data-ga-burger"))) st.menu.hidden = true;
+    /* Desktop-Dropdowns schließen, sobald irgendwo außerhalb eines Gruppenknopfs geklickt wird */
+    if (st && st.tabs && (!t || !t.hasAttribute("data-ga-group"))) {
+      var openMenus = st.tabs.querySelectorAll(".ga-grpmenu");
+      for (var gi = 0; gi < openMenus.length; gi++) openMenus[gi].hidden = true;
+    }
     if (!t) return;
     if (t.hasAttribute("data-ga-burger")) { st.menu.hidden = !st.menu.hidden; return; }
+    if (t.hasAttribute("data-ga-group")) {
+      var grpMenu = t.parentNode.querySelector(".ga-grpmenu");
+      var wasHidden = grpMenu && grpMenu.hidden;
+      var all = st.tabs ? st.tabs.querySelectorAll(".ga-grpmenu") : [];
+      for (var gj = 0; gj < all.length; gj++) all[gj].hidden = true;
+      if (grpMenu && wasHidden) grpMenu.hidden = false;
+      return;
+    }
     if (t.hasAttribute("data-ga-broadcast")) { broadcast(); return; }
     if (t.hasAttribute("data-ga-del")) { deleteAccount(t); return; }
     if (t.hasAttribute("data-ga-role")) { roleMenu(t.getAttribute("data-ga-role")); return; }
