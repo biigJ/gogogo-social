@@ -178,21 +178,20 @@
       if (t.hasAttribute("data-gin-hand")) { GoDialog.alert("Wischen für weitere Porträts."); return; }
       if (t.hasAttribute("data-gin-new")) {
         var own = (rows || []).filter(function (x) { return mine(x); })[0];
-        edit(isAdmin() ? null : own || null, function () { mount(el); });
+        edit(own || null, function () { mount(el); });
         return;
       }
       var r = (rows || []).filter(function (x) { return String(x.id) === t.getAttribute("data-gin-open"); })[0];
       if (r) openPage(r, function () { mount(el); });
     };
     load().then(function (list0) {
-      /* Admins: neuer Beitrag. Nutzer: eigenes Porträt einreichen (eins je Person, bis zur Freigabe änderbar) */
+      /* Jeder genau ein eigenes Porträt (bis zur Freigabe änderbar), oben über den anderen; auch Admins */
       var ownAny = list0.filter(mine)[0];
-      if (isAdmin()) top.innerHTML = '<button type="button" class="gin-new gin-cta" data-gin-new>Neuer Beitrag</button>';
-      else if (!ownAny) top.innerHTML = '<button type="button" class="gin-new gin-cta" data-gin-new>Erzähl Deine Geschichte</button>';
+      if (!ownAny) top.innerHTML = '<button type="button" class="gin-new gin-cta" data-gin-new>Eigene Geschichte erzählen</button>';
       else if (!ownAny.published) top.innerHTML = '<button type="button" class="gin-new" data-gin-new>Dein Beitrag: ' + esc(STATUS[stOf(ownAny)] || "") + " · bearbeiten</button>";
       else top.innerHTML = '<button type="button" class="gin-new" data-gin-new>' + (ownAny.pending_at ? "Deine Änderung wird geprüft · bearbeiten" : "Deinen Beitrag erweitern") + "</button>";
       if (!list0.length) {
-        list.innerHTML = '<p class="gin-empty">' + (isAdmin() ? "Noch keine Beiträge. Leg den ersten über „Neuer Beitrag“ an." : "Die ersten Porträts kommen bald.") + "</p>";
+        list.innerHTML = '<p class="gin-empty">Die ersten Porträts kommen bald.</p>';
         return;
       }
       list.innerHTML = list0.map(function (r) {
