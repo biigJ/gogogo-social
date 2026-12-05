@@ -16369,9 +16369,34 @@
             if (!track) return;
             track = false;
             pass.classList.remove("is-swiping");
-            pass.classList.add("is-swapped");
-            pass.style.transform = "";
-            if (Math.abs(dx) > 45) { pass._swiped = true; stackGo(dx < 0 ? 1 : -1); setTimeout(function () { pass._swiped = false; }, 400); }
+            if (dx > 45) {
+              /* nach unten: obere Karte rutscht hinunter und unter den Stapel, nächste wird oben */
+              pass._swiped = true;
+              pass.classList.add("is-swapped");
+              pass.style.transform = "translateY(150px) scale(.85)";
+              pass.style.opacity = "0";
+              setTimeout(function () {
+                stackGo(1);
+                pass.classList.remove("is-swapped");
+                pass.classList.add("is-swiping");   /* ohne Übergang an den Platz zurück */
+                pass.style.transform = "";
+                pass.style.opacity = "";
+                void pass.offsetWidth;               /* Reflow, damit der Sprung nicht animiert */
+                pass.classList.remove("is-swiping");
+                setTimeout(function () { pass._swiped = false; }, 400);
+              }, 220);
+            } else if (dx < -45) {
+              /* nach oben: vorige Karte zurückholen */
+              pass._swiped = true;
+              pass.classList.add("is-swapped");
+              pass.style.transform = "";
+              stackGo(-1);
+              setTimeout(function () { pass._swiped = false; }, 400);
+            } else {
+              /* zu kurz: zurückfedern */
+              pass.classList.add("is-swapped");
+              pass.style.transform = "";
+            }
           }
           pass.addEventListener("touchend", swipeEnd);
           pass.addEventListener("touchcancel", swipeEnd);
