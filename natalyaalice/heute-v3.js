@@ -5659,7 +5659,7 @@
     /* eigenes Event: Startzeit und Ort ändern (nur dieser Termin), solange niemand sonst zugesagt hat */
     var mineEv = String(ev.user_id) === me() && /^[0-9a-f-]{36}$/i.test(String(ev.id)) && !ev.circle_id;
     var others = (state.rsvps[String(ev.id)] || []).filter(function (u) { return String(u) !== me(); }).length;
-    if (mineEv && !others) {
+    if (mineEv && !others && tm !== "steps") {
       if (hasTime(ev)) choices.push({ label: "Startzeit ändern", value: "late" });
       if (host.pickPlace) choices.push({ label: "Ort ändern", value: "place" });
     }
@@ -5681,9 +5681,12 @@
     if (!mineEv) return [];
     var others = (state.rsvps[String(ev.id)] || []).filter(function (u) { return String(u) !== me(); }).length;
     if (others) return [];
-    var out = [{ label: hasTime(ev) ? "Startzeit ändern" : "Uhrzeit festlegen", value: "late" }];
-    if (host.pickPlace) out.push({ label: "Ort ändern", value: "place" });
-    if (trackMode(ev) !== "steps") out.push({ label: "Einen Tag später", value: "move" });
+    var out = [];
+    if (trackMode(ev) !== "steps") {
+      out.push({ label: hasTime(ev) ? "Startzeit ändern" : "Uhrzeit festlegen", value: "late" });
+      if (host.pickPlace) out.push({ label: "Ort ändern", value: "place" });
+      out.push({ label: "Einen Tag später", value: "move" });
+    }
     return out;
   }
   function dayShortDe(iso) {
